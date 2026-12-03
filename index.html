@@ -1,19 +1,49 @@
 <!doctype html>
-<html lang="en">
+<html lang="uk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Living Pad — генеративний живий пад для музикантів і живого виконання на прославленні в церкві. Зручний рухомий фон із місцем для інших інструментів.">
-<link rel="canonical" href="https://andriitab.github.io/padapp/">
+<meta name="keywords" content="генеративний пад онлайн, живий пад для прославлення, ambient pad web audio, фон для музики онлайн безкоштовно, пад для клавішних прославлення, генератор фону для музикантів, browser ambient pad synthesizer, free worship pad online">
+<link rel="canonical" href="https://andriitab.github.io/livingpad/">
 <meta property="og:title" content="Living Pad">
 <meta property="og:description" content="Генеративний живий пад для музикантів і живого виконання на прославленні в церкві.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://andriitab.github.io/padapp/">
+<meta property="og:url" content="https://andriitab.github.io/livingpad/">
+<meta property="og:image" content="https://andriitab.github.io/livingpad/icon-512.png">
+<meta property="og:image:alt" content="Living Pad — генеративний живий пад">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Living Pad">
+<meta name="twitter:description" content="Генеративний живий пад для музикантів і живого виконання на прославленні в церкві.">
+<meta name="twitter:image" content="https://andriitab.github.io/livingpad/icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d0b14">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Living Pad</title>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Living Pad",
+  "url": "https://andriitab.github.io/livingpad/",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (Web Browser)",
+  "inLanguage": ["uk", "en"],
+  "isAccessibleForFree": true,
+  "description": "Генеративний живий пад для музикантів і живого виконання на прославленні в церкві. Зручний рухомий фон із місцем для інших інструментів.",
+  "author": {
+    "@type": "Person",
+    "name": "Andrii Taborov",
+    "url": "https://andriitab.github.io/personal/"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "UAH"
+  }
+}
+</script>
 <style>
 @property --h{syntax:'<number>';inherits:true;initial-value:48}
 @property --m{syntax:'<number>';inherits:true;initial-value:1}
@@ -132,6 +162,7 @@ input[type=range]::-moz-range-thumb{
 
 .story{margin-top:34px;color:var(--mut);line-height:1.65}
 .story a{color:var(--acc)}
+.about-seo{margin-top:14px;color:var(--mut);font-size:13.5px;line-height:1.6}
 .free{margin-top:26px;padding:20px 18px;text-align:center}
 .free h2{margin-top:0}
 .free p{color:var(--mut);margin:0}
@@ -176,6 +207,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{
 <div id="layers"></div>
 
 <section class="story"><p id="story"></p></section>
+<section class="about-seo" aria-label="About Living Pad"><p id="aboutSeo"></p></section>
 <section class="free">
   <h2 data-t="free"></h2>
   <p id="freeText"></p>
@@ -257,6 +289,7 @@ const T = {
     copy:'Copy',
     copied:'Copied',
     story:'<a href="https://andriitab.github.io/personal/">Andrii Taborov</a> created this tool to shape a living, moving backdrop during live performance in church, to build a deep atmosphere of worship. It is comfortable to play with, and the sound is generated on the fly so the pad never becomes boring or tiresome. May it be useful to you in your ministry as well.',
+    aboutSeo:'<strong>Living Pad</strong> generates a continuous ambient backdrop in your browser in real time using Web Audio API. Choose major or minor keys and modes (Dorian, Lydian, Mixolydian, Pentatonic) with independent level control across five layers: Pad, Plucks, Voice, Chimes, and Breath.',
     audioErr:'Unable to initialize Web Audio in this browser.'
   },
   uk:{
@@ -273,13 +306,14 @@ const T = {
     copy:'Копіювати',
     copied:'Скопійовано',
     story:'<a href="https://andriitab.github.io/personal/">Андрій Таборов</a> створив цей інструмент для формування живого рухомого фону під час живого виконання на прославленні в церкві, створення глибокої атмосфери поклоніння. З ним зручно грати, а звук створюється «на льоту», так щоб пад не набридав та не заважав. Хай він буде корисний і вам у вашому служінні.',
+    aboutSeo:'<strong>Living Pad</strong> генерує безперервний амбієнтний фон у браузері в реальному часі. Інструмент підтримує вибір мажорних і мінорних тональностей, а також ладів (дорійський, лідійський, міксолідійський, пентатоніка) і незалежний баланс п’яти шарів: педу, переборів, голосу, дзвіночків і подиху.',
     audioErr:'Не вдалося ініціалізувати Web Audio у цьому браузері.'
   }
 };
 
-let lang = 'en';
-try{lang = localStorage.getItem('lang') || 'en';}catch(e){}
-if(!T[lang]) lang = 'en';
+let lang = 'uk';
+try{lang = localStorage.getItem('lang') || 'uk';}catch(e){}
+if(!T[lang]) lang = 'uk';
 
 let H = 48;
 const MS = {maj:1,lyd:.85,mix:.75,pen:.65,dor:.35,min:0};
@@ -304,6 +338,7 @@ function apply(){
   document.querySelectorAll('[data-t]').forEach(e=>{if(!e.closest('#modes')) e.innerHTML = D[e.dataset.t];});
   updateModeHints();
   $('#story').innerHTML = D.story;
+  $('#aboutSeo').innerHTML = D.aboutSeo;
   $('#freeText').innerHTML = D.freeText;
   $('#go').textContent = running ? D.stop : D.play;
   $('#cardLbl').textContent = D.cardLbl;
@@ -608,7 +643,6 @@ function pluck(m,pk,pan,life,dt){
   return T + Lf + 0.12;
 }
 
-// Voice with scoop, vibrato on final note, and zero noise
 function sing(ms,du,pk,appendedStable){
   if(stopPrevVoice){
     try{stopPrevVoice();}catch(e){}
@@ -705,7 +739,6 @@ function sing(ms,du,pk,appendedStable){
   };
 }
 
-// Chime length <= 3.0s
 function chime(m,pk,pan,T,len){
   const f = mf(m);
   const E = Math.min(3.0,len || rnd(2.1,2.9));
@@ -841,7 +874,6 @@ function doVoiceFromPool(lastDeg,pool){
     prevDeg = nextDeg;
   }
 
-  // Final note: must be stable (1, 3, or 5) AND within <= 2 semitones of prevDeg
   const prevSemi = off(prevDeg);
   const cands = [];
   for(let d = prevDeg - 2; d <= prevDeg + 2; d++){
@@ -852,12 +884,10 @@ function doVoiceFromPool(lastDeg,pool){
 
   let safeLast;
   if(cands.length){
-    // Prefer moving to a different note if possible, or allow staying if it's the only <=2 semitone option
     const diffCands = cands.filter(d => d !== prevDeg);
     const pickFrom = diffCands.length ? diffCands : cands;
     safeLast = pickFrom[Math.random() * pickFrom.length | 0];
   }else{
-    // Fallback: closest stable degree in semitones
     let bestD = prevDeg, bestDist = 999;
     for(let d = prevDeg - 3; d <= prevDeg + 3; d++){
       if(isStableDeg(d)){
