@@ -1,4 +1,4 @@
-const V = 'pad-final-5';
+const V = 'livingpad-v1';
 const FILES = [
   './',
   'index.html',
