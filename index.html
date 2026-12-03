@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Living Pad — генеративний живий пад для музикантів і живого виконання на прославленні в церкві. Зручний рухомий фон із місцем для інших інструментів.">
+<link rel="canonical" href="https://andriitab.github.io/padapp/">
+<meta property="og:title" content="Living Pad">
+<meta property="og:description" content="Генеративний живий пад для музикантів і живого виконання на прославленні в церкві.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://andriitab.github.io/padapp/">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d0b14">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Living Pad</title>
+<style>
+@property --h{syntax:'<number>';inherits:true;initial-value:48}
+@property --m{syntax:'<number>';inherits:true;initial-value:1}
+
+:root{
+  --h:48;
+  --m:1;
+  color-scheme:dark;
+  --bg:hsl(var(--h) 18% 6.5%);
+  --ink:hsl(var(--h) 24% 94%);
+  --mut:hsl(var(--h) 15% 72%);
+  --srf:hsl(var(--h) 17% 12.5%);
+  --line:hsl(var(--h) 16% 25%);
+  --acc:hsl(calc(var(--h) + 6) 46% calc(56% + var(--m)*4%));
+  --on:hsl(var(--h) 26% 10%);
+  --glow:hsl(calc(var(--h) - 8) 42% calc(42% + var(--m)*4%));
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px)
+}
+
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:auto;margin:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font:400 15px/1.5 Arial,"Liberation Sans",Roboto,Helvetica,sans-serif
+}
+main{max-width:420px;margin:0 auto;padding:22px 20px 48px}
+h1,h2,#chord{font-family:"Arial Narrow","Liberation Sans Narrow","Roboto Condensed",Arial,sans-serif}
+
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:34px;line-height:1.1;font-weight:700;margin:0 0 6px}
+h1 .w2{color:#a2df53}
+
+.lang{display:flex;gap:4px}
+.lang button{
+  padding:6px 10px;border-radius:8px;border:1px solid var(--line);
+  background:var(--srf);color:var(--ink);font:700 12px Arial,sans-serif;cursor:pointer
+}
+
+p.lead{margin:0 0 18px;color:var(--mut);max-width:36ch}
+
+.dial{position:relative;width:100%;max-width:368px;aspect-ratio:1;margin:0 auto 20px}
+.dial::before{
+  content:"";position:absolute;inset:15.5%;border-radius:50%;
+  border:1px dashed hsl(var(--h) 18% 24% / .45);pointer-events:none
+}
+.core{
+  position:absolute;inset:32%;border-radius:50%;
+  background:radial-gradient(circle,var(--glow) 0%,transparent 70%);opacity:.45
+}
+.mid{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;pointer-events:none;z-index:1
+}
+#chord{font-size:48px;line-height:1;font-weight:700}
+
+.dial button.k-maj{
+  position:absolute;width:13.2%;aspect-ratio:1;transform:translate(-50%,-50%);
+  border-radius:50%;border:1px solid var(--line);background:var(--srf);
+  color:var(--ink);font:700 12.5px Arial,sans-serif;padding:0;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;line-height:1;z-index:2;
+  transition:background-color .2s,color .2s,border-color .2s
+}
+.dial button.k-min{
+  position:absolute;width:9.0%;aspect-ratio:1;transform:translate(-50%,-50%);
+  border-radius:50%;border:1px solid hsl(var(--h) 16% 29% / .85);
+  background:hsl(var(--h) 16% 9.5%);
+  color:var(--mut);font:700 9.2px Arial,sans-serif;padding:0;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;line-height:1;z-index:3;
+  transition:background-color .2s,color .2s,border-color .2s
+}
+button[aria-pressed="true"]{
+  background:var(--acc)!important;color:var(--on)!important;border-color:var(--acc)!important
+}
+
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:16px}
+.seg button{
+  padding:8px 4px;border-radius:10px;border:1px solid var(--line);
+  background:var(--srf);color:var(--ink);font:700 12px Arial,sans-serif;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.15
+}
+.seg button .m-chords{
+  font-size:8.5px;font-weight:400;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%
+}
+
+#go{
+  width:100%;padding:15px;border-radius:14px;border:0;
+  background:var(--ink);color:var(--bg);font:700 16px Arial,sans-serif;
+  cursor:pointer;margin-top:4px;margin-bottom:6px
+}
+.hint{color:var(--mut);font-size:12.5px;margin:0 0 18px;text-align:center}
+
+h2{font-size:21px;font-weight:700;margin:20px 0 6px}
+label{display:grid;grid-template-columns:96px 1fr 44px;align-items:center;gap:10px;padding:5px 0}
+label span:last-child{color:var(--mut);font-size:12.5px;text-align:right}
+
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:20px;
+  background:transparent;margin:0;cursor:pointer
+}
+input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border-radius:999px;background:var(--acc)
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:18px;height:18px;margin-top:-6px;
+  border-radius:50%;background:var(--on);border:2.5px solid var(--acc)
+}
+input[type=range]::-moz-range-track{
+  height:6px;border-radius:999px;background:var(--acc)
+}
+input[type=range]::-moz-range-thumb{
+  width:18px;height:18px;border-radius:50%;background:var(--on);border:2.5px solid var(--acc)
+}
+
+.story{margin-top:34px;color:var(--mut);line-height:1.65}
+.story a{color:var(--acc)}
+.free{margin-top:26px;padding:20px 18px;text-align:center}
+.free h2{margin-top:0}
+.free p{color:var(--mut);margin:0}
+.free a{color:var(--acc);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+
+.jar-box{margin-top:14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.qr-wrap{background:#fff;padding:10px;border-radius:12px;line-height:0}
+.qr-wrap svg{width:144px;height:144px;display:block}
+.card-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--mut)}
+.card-num{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color:var(--ink);font-weight:700}
+.copy-btn{padding:4px 9px;border-radius:8px;border:1px solid var(--line);background:var(--srf);color:var(--acc);font:700 12px Arial,sans-serif;cursor:pointer}
+
+#statusMsg{
+  margin-top:10px;font-size:12.5px;color:var(--acc);text-align:center;min-height:18px
+}
+
+button:focus-visible,input:focus-visible,a:focus-visible{
+  outline:2px solid var(--acc);outline-offset:2px
+}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <h1 data-t="title"></h1>
+  <div class="lang">
+    <button type="button" data-l="en">EN</button>
+    <button type="button" data-l="uk">UA</button>
+  </div>
+</div>
+<p class="lead" data-t="lead"></p>
+<div class="dial" id="dial">
+  <div class="core" id="core"></div>
+  <div class="mid"><div id="chord">G</div></div>
+</div>
+<div class="seg" id="modes"></div>
+<button type="button" id="go"></button>
+<p class="hint" data-t="hint"></p>
+<div id="statusMsg" role="status" aria-live="polite"></div>
+
+<h2 data-t="layers"></h2>
+<div id="layers"></div>
+
+<section class="story"><p id="story"></p></section>
+<section class="free">
+  <h2 data-t="free"></h2>
+  <p id="freeText"></p>
+  <div class="jar-box">
+    <div class="qr-wrap" id="qrMount" aria-label="QR code — На розвиток"></div>
+    <div class="card-row">
+      <span id="cardLbl"></span>
+      <span class="card-num">4874 1000 3580 0385</span>
+      <button type="button" class="copy-btn" id="copyCard"></button>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+const NN = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const MODES = {
+  maj:[0,2,4,5,7,9,11],
+  min:[0,2,3,5,7,8,10],
+  dor:[0,2,3,5,7,9,10],
+  lyd:[0,2,4,6,7,9,11],
+  mix:[0,2,4,5,7,9,10],
+  pen:[0,2,4,7,9]
+};
+const BOTTOM_MODES = ['dor','lyd','mix','pen'];
+const MN = {dor:'дорійський',lyd:'лідійський',mix:'міксолідійський',pen:'пентатоніка'};
+
+const PAD_CFG = {
+  detuneCents: 9.8,
+  subStack: 0.35,
+  subTriangle: false,
+  chorus: 0.5,
+  cutoffHz: 851,
+  resonance: 2.3,
+  warmth: 0.2,
+  attack: 2.2,
+  decay: 4.5,
+  sustain: 0.8,
+  release: 4.8,
+  lfoRate: 0.02,
+  lfoDepth: 0.33,
+  width: 1.0
+};
+
+const REF = {
+  pad:[.527 * (40 / 49),40],
+  pluck:[.6 * (23 / 50),23],
+  voice:[.5 * (37 / 44),37],
+  chime:[.45,52],
+  breath:[.03,48]
+};
+
+const S = {
+  majKey:7,
+  isMin:false,
+  key:7,
+  mode:'maj',
+  master:1,
+  vol:Object.fromEntries(Object.entries(REF).map(([k,[g]])=>[k,g]))
+};
+
+const $ = s => document.querySelector(s);
+const UPD = [];
+const JAR_URL = 'https://send.monobank.ua/jar/5ghiM5J4jj';
+const CARD_NUM = '4874100035800385';
+
+const T = {
+  en:{
+    title:'Living <span class="w2">Pad</span>',
+    lead:'Pick a key: one chord plays, its notes slowly drift, and short accents appear on top.',
+    play:'Play',stop:'Stop',
+    hint:'The sound fades in over a few seconds.',
+    layers:'Layers',
+    pad:'Pad',pluck:'Plucks',voice:'Voice',chime:'Chimes',breath:'Breath',
+    dor:'Dorian',lyd:'Lydian',mix:'Mixolydian',pen:'Pentatonic',
+    free:'It is free.',
+    freeText:'If you love this instrument — support development via <a href="https://send.monobank.ua/jar/5ghiM5J4jj" target="_blank" rel="noopener">Monobank Jar</a>.',
+    cardLbl:'Jar card:',
+    copy:'Copy',
+    copied:'Copied',
+    story:'<a href="https://andriitab.github.io/personal/">Andrii Taborov</a> created this tool to shape a living, moving backdrop during live performance in church, to build a deep atmosphere of worship. It is comfortable to play with, and the sound is generated on the fly so the pad never becomes boring or tiresome. May it be useful to you in your ministry as well.',
+    audioErr:'Unable to initialize Web Audio in this browser.'
+  },
+  uk:{
+    title:'Живий <span class="w2">пад</span>',
+    lead:'Оберіть тональність: звучить один акорд, ноти в ньому повільно переливаються, а поверх них з’являються додаткові тони.',
+    play:'Грати',stop:'Зупинити',
+    hint:'Звук наростає і спадає кілька секунд.',
+    layers:'Шари',
+    pad:'Пед',pluck:'Перебори',voice:'Голос',chime:'Дзвіночки',breath:'Подих',
+    dor:'Дорійський',lyd:'Лідійський',mix:'Міксолідійський',pen:'Пентатоніка',
+    free:'Це безкоштовно.',
+    freeText:'Якщо вам подобається — підтримайте розвиток на <a href="https://send.monobank.ua/jar/5ghiM5J4jj" target="_blank" rel="noopener">Банку «На розвиток»</a>.',
+    cardLbl:'Картка Банки:',
+    copy:'Копіювати',
+    copied:'Скопійовано',
+    story:'<a href="https://andriitab.github.io/personal/">Андрій Таборов</a> створив цей інструмент для формування живого рухомого фону під час живого виконання на прославленні в церкві, створення глибокої атмосфери поклоніння. З ним зручно грати, а звук створюється «на льоту», так щоб пад не набридав та не заважав. Хай він буде корисний і вам у вашому служінні.',
+    audioErr:'Не вдалося ініціалізувати Web Audio у цьому браузері.'
+  }
+};
+
+let lang = 'en';
+try{lang = localStorage.getItem('lang') || 'en';}catch(e){}
+if(!T[lang]) lang = 'en';
+
+let H = 48;
+const MS = {maj:1,lyd:.85,mix:.75,pen:.65,dor:.35,min:0};
+const PAL = [48,14,332,268,212,162,92,48,12,326,258,200];
+
+function setHue(){
+  const g = PAL[(S.key * 7 + 2) % 12];
+  H += ((g - H) % 360 + 540) % 360 - 180;
+  const r = document.documentElement.style;
+  r.setProperty('--h',H);
+  r.setProperty('--m',MS[S.mode]);
+}
+
+function setStatus(msg){
+  const el = $('#statusMsg');
+  if(el) el.textContent = msg || '';
+}
+
+function apply(){
+  const D = T[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(e=>{if(!e.closest('#modes')) e.innerHTML = D[e.dataset.t];});
+  updateModeHints();
+  $('#story').innerHTML = D.story;
+  $('#freeText').innerHTML = D.freeText;
+  $('#go').textContent = running ? D.stop : D.play;
+  $('#cardLbl').textContent = D.cardLbl;
+  if(!$('#copyCard').dataset.done) $('#copyCard').textContent = D.copy;
+  document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l === lang));
+  UPD.forEach(f=>f());
+}
+
+function buildQrSvg(text){
+  const size = 25,M = Array.from({length:size},()=>Array(size).fill(null));
+  const res = Array.from({length:size},()=>Array(size).fill(false));
+  function finder(r0,c0){
+    for(let r = -1; r <= 7; r++){
+      for(let c = -1; c <= 7; c++){
+        const rr = r0 + r,cc = c0 + c;
+        if(rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+        const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+        const border = r === 0 || r === 6 || c === 0 || c === 6;
+        const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+        M[rr][cc] = inBox && (border || inner);
+        res[rr][cc] = true;
+      }
+    }
+  }
+  finder(0,0);finder(0,size - 7);finder(size - 7,0);
+  for(let i = 8; i < size - 8; i++){
+    M[6][i] = i % 2 === 0; res[6][i] = true;
+    M[i][6] = i % 2 === 0; res[i][6] = true;
+  }
+  for(let r = 16; r <= 20; r++){
+    for(let c = 16; c <= 20; c++){
+      const dr = Math.abs(r - 18),dc = Math.abs(c - 18);
+      M[r][c] = dr === 2 || dc === 2 || (dr === 0 && dc === 0);
+      res[r][c] = true;
+    }
+  }
+  M[size - 8][8] = true; res[size - 8][8] = true;
+  for(let i = 0; i < 9; i++){if(i !== 6){res[8][i] = true; res[i][8] = true;}}
+  for(let i = 0; i < 8; i++){res[8][size - 1 - i] = true; res[size - 1 - i][8] = true;}
+
+  const bytes = new TextEncoder().encode(text),bits = [];
+  const pushBits = (v,n)=>{for(let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1);};
+  pushBits(4,4);pushBits(bytes.length,8);
+  for(const b of bytes) pushBits(b,8);
+  while(bits.length < 352 && bits.length % 8 !== 0) bits.push(0);
+  const padBytes = [0xEC,0x11]; let pi = 0;
+  while(bits.length < 352){pushBits(padBytes[pi % 2],8); pi++;}
+
+  const gfExp = new Uint8Array(512),gfLog = new Uint8Array(256); let x = 1;
+  for(let i = 0; i < 255; i++){gfExp[i] = x; gfLog[x] = i; x <<= 1; if(x & 0x100) x ^= 0x11D;}
+  for(let i = 255; i < 512; i++) gfExp[i] = gfExp[i - 255];
+  const gfMul = (a,b)=>(a && b) ? gfExp[(gfLog[a] + gfLog[b]) % 255] : 0;
+
+  function rsEncode(data,ecLen){
+    let poly = [1];
+    for(let i = 0; i < ecLen; i++){
+      const next = new Array(poly.length + 1).fill(0),f = gfExp[i];
+      for(let j = 0; j < poly.length; j++){next[j] ^= poly[j]; next[j + 1] ^= gfMul(poly[j],f);}
+      poly = next;
+    }
+    const msg = data.concat(new Array(ecLen).fill(0));
+    for(let i = 0; i < data.length; i++){
+      const coef = msg[i];
+      if(coef !== 0) for(let j = 0; j < poly.length; j++) msg[i + j] ^= gfMul(poly[j],coef);
+    }
+    return msg.slice(data.length);
+  }
+  const dBytes = [];
+  for(let i = 0; i < 352; i += 8){let v = 0; for(let j = 0; j < 8; j++) v = (v << 1) | bits[i + j]; dBytes.push(v);}
+  const ecBytes = rsEncode(dBytes,10),stream = [];
+  for(const b of dBytes) for(let j = 7; j >= 0; j--) stream.push((b >> j) & 1);
+  for(const b of ecBytes) for(let j = 7; j >= 0; j--) stream.push((b >> j) & 1);
+
+  let idx = 0,up = true;
+  for(let c = size - 1; c > 0; c -= 2){
+    if(c === 6) c--;
+    for(let k = 0; k < size; k++){
+      const r = up ? (size - 1 - k) : k;
+      for(let dc = 0; dc < 2; dc++){
+        const cc = c - dc;
+        if(!res[r][cc]){
+          const bit = stream[idx++] || 0;
+          const mask = ((r + cc) % 2 === 0) ? 1 : 0;
+          M[r][cc] = (bit ^ mask) === 1;
+        }
+      }
+    }
+    up = !up;
+  }
+  const fmtBits = [1,1,1,0,1,1,1,1,1,0,0,0,1,0,0];
+  const p1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+  const p2 = [[24,8],[23,8],[22,8],[21,8],[20,8],[19,8],[18,8],[8,17],[8,18],[8,19],[8,20],[8,21],[8,22],[8,23],[8,24]];
+  for(let i = 0; i < 15; i++){
+    const v = fmtBits[i] === 1;
+    M[p1[i][0]][p1[i][1]] = v;
+    M[p2[i][0]][p2[i][1]] = v;
+  }
+
+  let rects = '';
+  for(let r = 0; r < size; r++) for(let c = 0; c < size; c++) if(M[r][c]) rects += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+  return `<svg viewBox="-1 -1 ${size + 2} ${size + 2}" shape-rendering="crispEdges" role="img" aria-label="QR code">${rects}</svg>`;
+}
+
+let ctx,mst,comp,mix,dryG,rvIn,rvWet,padF,PN,tk,closeTm,running = false,firstChime = true;
+let pluckBusyUntil = 0,chimeBusyUntil = 0,voiceBusyUntil = 0;
+let stopPrevVoice = null,pendingPluckTimer = null;
+let L = {},B = {},W = {},up = {},ev = {},padV = [],sIdx = -1,sUntil = 0,curSceneNotes = [];
+let cachedChimePool = null,cachedChimeKey = '';
+const TIMERS = new Set();
+
+function later(fn,ms){
+  const id = setTimeout(()=>{TIMERS.delete(id);fn();},ms);
+  TIMERS.add(id);
+  return id;
+}
+
+function dropTimer(id){
+  if(id != null){clearTimeout(id);TIMERS.delete(id);}
+}
+
+function clearPendingPluckTimer(){
+  if(pendingPluckTimer != null){
+    dropTimer(pendingPluckTimer);
+    pendingPluckTimer = null;
+  }
+}
+
+const rnd = (a,b) => a + Math.random() * (b - a);
+const mf = m => 440 * 2 ** ((m - 69) / 12);
+const curModeArr = () => MODES[S.mode] || MODES.maj;
+const curModeLen = () => curModeArr().length;
+const off = i => {
+  const arr = curModeArr(), len = arr.length;
+  return arr[((i % len) + len) % len] + 12 * Math.floor(i / len);
+};
+
+const bm = () => 28 + ((S.key - 4 + 12) % 12);
+const tn = () => S.key + 12 * Math.round((57 - S.key) / 12);
+const tnp = () => {const t = tn(); return t < 57 ? t + 12 : t;};
+const filt = (type,f,q) => {
+  const x = ctx.createBiquadFilter();
+  x.type = type;
+  x.frequency.value = f;
+  x.Q.value = q || .5;
+  return x;
+};
+
+function mkIR(sec){
+  const sr = ctx.sampleRate,n = sr * sec | 0,b = ctx.createBuffer(2,n,sr);
+  for(let c = 0; c < 2; c++){
+    const d = b.getChannelData(c);
+    let p = 0;
+    for(let i = 0; i < n; i++){
+      const t = i / n,a = .25 + .7 * t;
+      p = p * a + (Math.random() * 2 - 1) * (1 - a);
+      d[i] = p * Math.exp(-3.1 * t) * Math.min(1,i / (sr * .02));
+    }
+  }
+  return b;
+}
+
+function pinkBuf(sec){
+  const n = ctx.sampleRate * sec | 0,b = ctx.createBuffer(1,n,ctx.sampleRate),d = b.getChannelData(0);
+  let a0=0,a1=0,a2=0,a3=0,a4=0,a5=0,a6=0;
+  for(let i = 0; i < n; i++){
+    const w = Math.random() * 2 - 1;
+    a0 = .99886 * a0 + w * .0555179;
+    a1 = .99332 * a1 + w * .0750759;
+    a2 = .969 * a2 + w * .153852;
+    a3 = .8665 * a3 + w * .3104856;
+    a4 = .55 * a4 + w * .5329522;
+    a5 = -.7616 * a5 - w * .016898;
+    d[i] = (a0 + a1 + a2 + a3 + a4 + a5 + a6 + w * .5362) * .11;
+    a6 = w * .115926;
+  }
+  return b;
+}
+
+function mkDriveCurve(amt){
+  const n = 256,curve = new Float32Array(n),k = 1 + amt * 7;
+  for(let i = 0; i < n; i++){
+    const x = i * 2 / (n - 1) - 1;
+    curve[i] = Math.tanh(k * x) / Math.tanh(k);
+  }
+  return curve;
+}
+
+function wave(fn,n){
+  const re = new Float32Array(n + 1),im = new Float32Array(n + 1);
+  for(let k = 1; k <= n; k++) im[k] = fn(k);
+  return ctx.createPeriodicWave(re,im);
+}
+
+const vow = F => k => {
+  const f = k * 330;
+  let a = .04;
+  for(const [c,g] of F) a += g * Math.exp(-(((f - c) / 190) ** 2));
+  return a / k ** .55;
+};
+
+function lay(k,snd,dry,inp,dest){
+  const gate = ctx.createGain(),fd = ctx.createGain(),d = ctx.createGain(),s = ctx.createGain();
+  inp = inp || ctx.createGain();
+  inp.connect(gate);
+  gate.connect(fd);
+  fd.connect(d);
+  d.connect(dest || mix);
+  fd.connect(s);
+  s.connect(rvIn);
+  gate.gain.value = 0;
+  fd.gain.value = S.vol[k];
+  d.gain.value = dry;
+  s.gain.value = snd;
+  return L[k] = {in:inp,gate,fd,send:s};
+}
+
+function padNote(m,at){
+  const t = ctx.currentTime,f = mf(m),low = m < 56,env = ctx.createGain(),pn = ctx.createStereoPanner();
+  const pk = (low ? .24 : .17) * .36;
+  const att = at || PAD_CFG.attack;
+  const dec = PAD_CFG.decay;
+  const sus = PAD_CFG.sustain;
+  env.gain.setValueAtTime(0,t);
+  env.gain.linearRampToValueAtTime(pk,t + att);
+  env.gain.linearRampToValueAtTime(pk * sus,t + att + dec);
+  const panPos = low ? (rnd(-.25,.25) * PAD_CFG.width) : (rnd(-.85,.85) * PAD_CFG.width);
+  pn.pan.value = Math.max(-1,Math.min(1,panPos));
+  env.connect(pn);
+  pn.connect(padF);
+
+  const ratios = [-1.8,-0.75,0,0.75,1.8];
+  const sawOscs = ratios.map((r,idx)=>{
+    const o = ctx.createOscillator(),g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.value = f;
+    o.detune.value = r * PAD_CFG.detuneCents;
+    g.gain.value = idx === 2 ? .55 : .42;
+    o.connect(g);
+    g.connect(env);
+    o.start(t);
+    return o;
+  });
+
+  const subSaw = ctx.createOscillator(),subGain = ctx.createGain();
+  subSaw.type = 'sawtooth';
+  subSaw.frequency.value = f * .5;
+  subGain.gain.value = PAD_CFG.subStack * .55;
+  subSaw.connect(subGain);
+  subGain.connect(env);
+  subSaw.start(t);
+
+  const allOscs = [...sawOscs,subSaw];
+
+  if(PAD_CFG.subTriangle){
+    const subTri = ctx.createOscillator(),subTriGain = ctx.createGain();
+    subTri.type = 'triangle';
+    subTri.frequency.value = f * .5;
+    subTriGain.gain.value = 0.45;
+    subTri.connect(subTriGain);
+    subTriGain.connect(env);
+    subTri.start(t);
+    allOscs.push(subTri);
+  }
+
+  return {
+    rel(r){
+      const relDur = r || PAD_CFG.release;
+      const c = ctx.currentTime;
+      env.gain.cancelScheduledValues(c);
+      env.gain.setValueAtTime(env.gain.value,c);
+      env.gain.linearRampToValueAtTime(0,c + relDur);
+      allOscs.forEach(o=>{try{o.stop(c + relDur + .08);}catch(x){}});
+      allOscs[0].onended = ()=>{try{env.disconnect();pn.disconnect();subGain.disconnect();}catch(x){}};
+    }
+  };
+}
+
+function pluck(m,pk,pan,life,dt){
+  const T = ctx.currentTime + (dt || 0),f = mf(m),Lf = Math.min(life || 2.6,3.2);
+  const g = ctx.createGain(),p = ctx.createStereoPanner(),c = ctx.createOscillator();
+  const mo = ctx.createOscillator(),mg = ctx.createGain();
+  c.frequency.value = f;
+  mo.frequency.value = f * 2;
+  mg.gain.setValueAtTime(f * 1.6,T);
+  mg.gain.exponentialRampToValueAtTime(f * .04,T + .9);
+  mo.connect(mg);
+  mg.connect(c.frequency);
+
+  g.gain.setValueAtTime(0,T);
+  g.gain.linearRampToValueAtTime(pk,T + .015);
+  g.gain.exponentialRampToValueAtTime(.0004,T + Lf);
+  c.connect(g);
+
+  p.pan.value = Math.max(-1,Math.min(1,pan));
+  g.connect(p);
+  p.connect(L.pluck.in);
+  c.start(T);
+  mo.start(T);
+  c.stop(T + Lf + .1);
+  mo.stop(T + Lf + .1);
+  c.onended = ()=>{try{p.disconnect();}catch(e){}};
+  return T + Lf + 0.12;
+}
+
+// Voice with scoop, vibrato on final note, and zero noise
+function sing(ms,du,pk,appendedStable){
+  if(stopPrevVoice){
+    try{stopPrevVoice();}catch(e){}
+    stopPrevVoice = null;
+  }
+
+  const nNotes = ms.length;
+  const lastIdx = nNotes - 1;
+  const lastExtra = appendedStable ? 1.55 : 1.25;
+  const adjustedDu = du.map((d,i)=>i === lastIdx ? d + lastExtra : d);
+  const totalPhraseDur = adjustedDu.reduce((a,b)=>a + b,0);
+  const releaseTail = 1.2;
+  const life = totalPhraseDur + releaseTail + 1.4;
+  const T = ctx.currentTime + .05;
+  voiceBusyUntil = Math.max(voiceBusyUntil,T + totalPhraseDur + releaseTail + 1.6);
+
+  const g = ctx.createGain(),pn = ctx.createStereoPanner(),oa = ctx.createOscillator(),ob = ctx.createOscillator();
+  const ga = ctx.createGain(),gb = ctx.createGain(),vb = ctx.createOscillator(),vg = ctx.createGain();
+
+  oa.setPeriodicWave(W.a);
+  ob.setPeriodicWave(W.o);
+  ga.gain.value = .45;
+  gb.gain.value = .55;
+
+  const lastStartTime = T + adjustedDu.slice(0,lastIdx).reduce((a,b)=>a + b,0);
+  const vibOnset = lastStartTime + 0.36;
+  const vibPeak = Math.min(T + totalPhraseDur,vibOnset + Math.max(0.65,adjustedDu[lastIdx] * 0.5));
+  vb.frequency.value = 5.2;
+  vg.gain.setValueAtTime(0,T);
+  vg.gain.setValueAtTime(0,vibOnset);
+  vg.gain.linearRampToValueAtTime(12.0,vibPeak);
+  vg.gain.linearRampToValueAtTime(2.5,T + totalPhraseDur);
+  vb.connect(vg);
+  vg.connect(oa.detune);
+  vg.connect(ob.detune);
+
+  let t = T;
+  ms.forEach((m,i)=>{
+    const f = mf(m);
+    if(i === 0){
+      const scoopF = mf(m - 0.55);
+      oa.frequency.setValueAtTime(scoopF,T);
+      ob.frequency.setValueAtTime(scoopF,T);
+      oa.frequency.setTargetAtTime(f,T + 0.04,.26);
+      ob.frequency.setTargetAtTime(f,T + 0.04,.26);
+    }else{
+      const semiJump = Math.abs(m - ms[i - 1]);
+      let glideTc;
+      if(semiJump <= 2){
+        glideTc = i === lastIdx ? .52 : .42;
+      }else if(semiJump <= 4){
+        glideTc = i === lastIdx ? .28 : .22;
+      }else{
+        glideTc = .085;
+      }
+      oa.frequency.setTargetAtTime(f,t,glideTc);
+      ob.frequency.setTargetAtTime(f,t,glideTc);
+    }
+    t += adjustedDu[i];
+  });
+
+  const lastPk = pk * .54;
+  g.gain.setValueAtTime(0,T);
+  g.gain.linearRampToValueAtTime(pk * .65,T + 0.25);
+  g.gain.setTargetAtTime(pk,T + 0.25,.35);
+  if(lastIdx > 0){
+    g.gain.setTargetAtTime(lastPk,lastStartTime,.34);
+  }
+  g.gain.setTargetAtTime(0,t,releaseTail);
+
+  oa.connect(ga);
+  ga.connect(g);
+  ob.connect(gb);
+  gb.connect(g);
+  pn.pan.value = rnd(-.4,.4);
+  g.connect(pn);
+  pn.connect(L.voice.in);
+  [oa,ob,vb].forEach(o=>{o.start(T);o.stop(T + life);});
+
+  const fnStop = ()=>{
+    const nowC = ctx ? ctx.currentTime : 0;
+    try{
+      g.gain.cancelScheduledValues(nowC);
+      g.gain.setValueAtTime(g.gain.value,nowC);
+      g.gain.linearRampToValueAtTime(0,nowC + 0.18);
+    }catch(e){}
+  };
+  fnStop._ref = fnStop;
+  stopPrevVoice = fnStop;
+
+  oa.onended = ()=>{
+    if(stopPrevVoice && stopPrevVoice._ref === fnStop) stopPrevVoice = null;
+    try{pn.disconnect();}catch(e){}
+  };
+}
+
+// Chime length <= 3.0s
+function chime(m,pk,pan,T,len){
+  const f = mf(m);
+  const E = Math.min(3.0,len || rnd(2.1,2.9));
+  chimeBusyUntil = Math.max(chimeBusyUntil,T + E + 0.15);
+  const c = ctx.createOscillator(),mo = ctx.createOscillator(),mg = ctx.createGain(),g = ctx.createGain(),p = ctx.createStereoPanner();
+  c.frequency.value = f;
+  mo.frequency.value = f * 2.76;
+  mg.gain.setValueAtTime(f * 1.15,T);
+  mg.gain.exponentialRampToValueAtTime(f * .03,T + Math.min(0.95,E * .45));
+  mo.connect(mg);
+  mg.connect(c.frequency);
+  g.gain.setValueAtTime(0,T);
+  g.gain.linearRampToValueAtTime(pk,T + .003);
+  g.gain.exponentialRampToValueAtTime(.0003,T + E);
+  p.pan.value = Math.max(-1,Math.min(1,pan));
+  c.connect(g);
+  g.connect(p);
+  p.connect(L.chime.in);
+  c.start(T);
+  mo.start(T);
+  c.stop(T + E + .08);
+  mo.stop(T + E + .08);
+  c.onended = ()=>{try{p.disconnect();}catch(x){}};
+}
+
+function gust(k){
+  if(!B.bp) return;
+  const t = ctx.currentTime;
+  B.bp.frequency.setTargetAtTime(rnd(1650,2100),t,rnd(2.2,3.8));
+  B.bg.gain.setTargetAtTime(rnd(.93,1.07) * k,t,rnd(2.5,4.0));
+}
+
+function safeDegs(pool){
+  const len = curModeLen();
+  if(len !== 7) return pool;
+  const degs = pool.map(i=>((i % len) + len) % len);
+  const has2 = degs.includes(2),has4 = degs.includes(4);
+  if(has2 && has4){
+    const drop = Math.random() < .5 ? 4 : 2;
+    const alt = drop === 4 ? (degs.includes(0) ? 0 : 4) : (degs.includes(0) ? 0 : 2);
+    return pool.map(i=>(((i % len) + len) % len) === drop ? alt : i);
+  }
+  return pool;
+}
+
+function doPluck(){
+  if(!running || !ctx) return;
+  const now = ctx.currentTime;
+  if(now < pluckBusyUntil) return;
+
+  if(now < chimeBusyUntil + 0.35){
+    if(pendingPluckTimer == null){
+      const waitMs = Math.max(150,Math.round((chimeBusyUntil + 0.4 - now) * 1000));
+      ev.pluck = chimeBusyUntil + 0.45;
+      pendingPluckTimer = later(()=>{
+        pendingPluckTimer = null;
+        if(running && ctx && ctx.currentTime >= pluckBusyUntil){
+          doPluck();
+        }
+      },waitMs);
+    }
+    return;
+  }
+
+  clearPendingPluckTimer();
+  const base = curSceneNotes.length ? curSceneNotes : [0,2,4,6,7];
+  const pool = safeDegs([...new Set(base)]);
+  const n = Math.min(pool.length,2 + (Math.random() * 2 | 0));
+  const start = Math.random() * pool.length | 0;
+  const seq = [];
+  for(let j = 0; j < n; j++) seq.push(pool[(start + j) % pool.length]);
+
+  const pn = rnd(-.5,.5);
+  let d = 0;
+  let endTime = now;
+  seq.forEach((i,j)=>{
+    const noteEnd = pluck(tnp() + off(i),rnd(.2,.3),pn + j * .1,2.6,d);
+    if(noteEnd > endTime) endTime = noteEnd;
+    d += rnd(.3,.6);
+  });
+  pluckBusyUntil = endTime + 0.35;
+  ev.pluck = Math.max(ev.pluck || 0,pluckBusyUntil + rnd(9,15));
+}
+
+function doStandaloneVoice(){
+  if(!running || !ctx) return;
+  const now = ctx.currentTime;
+  if(now < voiceBusyUntil || now < pluckBusyUntil) return;
+  const base = curSceneNotes.length ? curSceneNotes : [0,2,4,6,7];
+  const pool = safeDegs([...new Set(base)]);
+  const fallbackDeg = pool[Math.random() * pool.length | 0] ?? 0;
+  doVoiceFromPool(fallbackDeg,pool);
+}
+
+function isStableDeg(deg){
+  const len = curModeLen();
+  const norm = ((deg % len) + len) % len;
+  if(len === 5) return norm === 0 || norm === 2 || norm === 3;
+  return norm === 0 || norm === 2 || norm === 4;
+}
+
+function stepFromPrevDeg(prevDeg){
+  const isPen = curModeLen() === 5;
+  const stepSize = isPen ? (Math.random() < .82 ? 1 : 2) : (Math.random() < .78 ? 1 : 2);
+  const dir = Math.random() < .5 ? 1 : -1;
+  return prevDeg + dir * stepSize;
+}
+
+function doVoiceFromPool(lastDeg,pool){
+  if(!running || !ctx) return;
+  const now = ctx.currentTime;
+  if(now < voiceBusyUntil) return;
+
+  const srcPool = (pool && pool.length) ? pool : safeDegs([...new Set(curSceneNotes.length ? curSceneNotes : [0,2,4,6,7])]);
+  const genCount = 2 + (Math.random() * 2 | 0);
+  let prevDeg = srcPool[Math.random() * srcPool.length | 0];
+  const degs = [prevDeg];
+  let nextMustBeWithinOne = false;
+
+  for(let j = 1; j < genCount; j++){
+    let nextDeg;
+    if(nextMustBeWithinOne){
+      const delta = [-1,0,1][Math.random() * 3 | 0];
+      nextDeg = prevDeg + delta;
+      nextMustBeWithinOne = false;
+    }else{
+      nextDeg = stepFromPrevDeg(prevDeg);
+      if(Math.abs(nextDeg - prevDeg) > 1){
+        nextMustBeWithinOne = true;
+      }
+    }
+    degs.push(nextDeg);
+    prevDeg = nextDeg;
+  }
+
+  // Final note: must be stable (1, 3, or 5) AND within <= 2 semitones of prevDeg
+  const prevSemi = off(prevDeg);
+  const cands = [];
+  for(let d = prevDeg - 2; d <= prevDeg + 2; d++){
+    if(isStableDeg(d) && Math.abs(off(d) - prevSemi) <= 2){
+      cands.push(d);
+    }
+  }
+
+  let safeLast;
+  if(cands.length){
+    // Prefer moving to a different note if possible, or allow staying if it's the only <=2 semitone option
+    const diffCands = cands.filter(d => d !== prevDeg);
+    const pickFrom = diffCands.length ? diffCands : cands;
+    safeLast = pickFrom[Math.random() * pickFrom.length | 0];
+  }else{
+    // Fallback: closest stable degree in semitones
+    let bestD = prevDeg, bestDist = 999;
+    for(let d = prevDeg - 3; d <= prevDeg + 3; d++){
+      if(isStableDeg(d)){
+        const dist = Math.abs(off(d) - prevSemi);
+        if(dist < bestDist){ bestDist = dist; bestD = d; }
+      }
+    }
+    safeLast = bestD;
+  }
+
+  degs.push(safeLast);
+
+  const ms = degs.map(d=>tn() + off(d));
+  const du = degs.map((_,i)=>i === degs.length - 1 ? rnd(2.3,3.3) : rnd(1.75,2.85));
+  sing(ms,du,.28,safeLast !== prevDeg);
+}
+
+function chimePool(){
+  const cacheKey = `${S.key}_${S.mode}`;
+  if(cachedChimePool && cachedChimeKey === cacheKey) return cachedChimePool;
+  const set = [0,1,2,4,5].map(i=>(S.key + off(i)) % 12),r = [];
+  for(let m = 78; m <= 102; m++) if(set.includes(m % 12)) r.push(m);
+  cachedChimePool = r;
+  cachedChimeKey = cacheKey;
+  return r;
+}
+
+function playChimeRun(p,T){
+  const n = 3 + (Math.random() * 2 | 0),i = Math.random() * (p.length - n) | 0,d = Math.random() < .5 ? 1 : -1,pn = rnd(-.7,.7);
+  let tt = T;
+  for(let j = 0; j < n; j++){
+    chime(p[d > 0 ? i + j : i + n - 1 - j],rnd(.08,.13),pn + j * .1 * d,tt,rnd(1.8,2.5));
+    tt += rnd(.16,.34);
+  }
+  chimeBusyUntil = Math.max(chimeBusyUntil,tt + 1.1);
+}
+
+function doChime(){
+  if(!running || !ctx) return;
+  const p = chimePool(),T = ctx.currentTime + .05;
+  if(firstChime){firstChime = false; return playChimeRun(p,T);}
+  if(Math.random() < .15) playChimeRun(p,T);
+  else{
+    const E = rnd(2.1,2.9);
+    chimeBusyUntil = Math.max(chimeBusyUntil,T + E + 0.2);
+    chime(p[Math.random() * p.length | 0],rnd(.1,.16),rnd(-.8,.8),T,E);
+  }
+}
+
+const VC = () => {
+  const b = bm(),isPen = curModeLen() === 5;
+  const idx3 = 2;
+  const idx5 = isPen ? 3 : 4;
+  const idxOct = isPen ? 5 : 7;
+  return {
+    ro:b + 12,
+    t1:b + 24 + off(idx3),
+    f1:b + 24 + off(idx5),
+    f2:b + 24 + off(idx5),
+    rh:b + 36,
+    t3:b + 36 + off(idx3),
+    s3:b + 36 + off(1),
+    q3:isPen ? null : b + 24 + off(3),
+    sv:isPen ? null : b + 24 + off(6),
+    idx3,idx5,idxOct
+  };
+};
+
+const SC = [
+  ()=>{const v = VC(); return {d:14,a:2.6,r:4.5,n:[v.f2,v.rh,v.t3],p:[v.idx5,v.idxOct,v.idx3]};},
+  ()=>{const v = VC(),alt = Math.random() < .5; return {d:8.5,a:1.8,r:4.0,n:(alt ? [v.f2,v.rh,v.t3,v.s3] : [v.f2,v.rh,v.q3]).filter(Boolean),p:alt ? [v.idx5,v.idxOct,v.idx3,1] : (v.q3 ? [v.idx5,v.idxOct,3] : [v.idx5,v.idxOct])};},
+  ()=>{const v = VC(); return {d:12,a:2.2,r:4.2,n:[v.ro,v.f2,v.rh,v.t3],p:[v.idx3,v.idx5,v.idxOct]};},
+  ()=>{const v = VC(),alt = Math.random() < .5; return {d:8.0,a:1.8,r:3.8,n:[v.ro,v.rh,alt ? v.s3 : v.t3],p:alt ? [v.idx5,v.idxOct,1] : [v.idx5,v.idxOct,v.idx3]};},
+  ()=>{const v = VC(),alt = Math.random() < .55; return {d:8.5,a:1.8,r:4.0,n:(alt ? [v.ro,v.f2,v.sv] : [v.ro,v.f2,v.q3]).filter(Boolean),p:alt ? (v.sv ? [0,v.idx5,6] : [0,v.idx5]) : (v.q3 ? [0,v.idx5,3] : [0,v.idx5])};},
+  ()=>{const v = VC(); return {d:9.0,a:1.8,r:4.0,n:[v.ro,v.f2,v.rh],p:[v.idx5,v.idxOct]};}
+];
+
+function nextScene(t,first){
+  sIdx = (sIdx + 1) % SC.length;
+  const s = SC[sIdx]();
+  curSceneNotes = s.p || [];
+
+  const want = [...new Set(s.n)];
+  padV = padV.filter(p=>{
+    if(want.includes(p.m)) return true;
+    p.v.rel(s.r);
+    return false;
+  });
+  const atk = first ? Math.max(s.a,2.6) : s.a;
+  want.forEach(m=>{
+    if(!padV.some(p=>p.m === m)){
+      padV.push({m,v:padNote(m,atk)});
+    }
+  });
+  sUntil = t + s.d;
+}
+
+const OFF = {breath:0,chime:1.5,pad:3,pluck:9,voice:22};
+const RMP = {breath:6,chime:3,pad:4.5,pluck:6,voice:6};
+
+function bringUp(s,first){
+  const t = ctx.currentTime;
+  clearPendingPluckTimer();
+  pluckBusyUntil = 0;
+  chimeBusyUntil = 0;
+  voiceBusyUntil = 0;
+  firstChime = true;
+  curSceneNotes = [0,4,7];
+  for(const k in OFF){
+    const g = L[k].gate.gain,o = OFF[k] * s;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(first ? 0 : g.value,t);
+    g.setTargetAtTime(1,t + o,RMP[k] * s / 3 + .25);
+    up[k] = t + o;
+  }
+  sIdx = -1;
+  sUntil = t + OFF.pad * s;
+  if(first) nextScene(t + OFF.pad * s,true);
+  ev.pluck = up.pluck + 1;
+  ev.voice = up.voice;
+  ev.chime = t + 1.8;
+  ev.gust = t + 3;
+}
+
+function tick(){
+  if(!running || !ctx) return;
+  const t = ctx.currentTime;
+  if(t >= sUntil) nextScene(t,false);
+  const go = (k,a,b,fn)=>{
+    if(t >= (up[k] || 0) && t >= (ev[k] || 0)){
+      fn();
+      ev[k] = t + rnd(a,b);
+    }
+  };
+  if(t >= (up.pluck || 0) && t >= (ev.pluck || 0) && t >= pluckBusyUntil && pendingPluckTimer == null){
+    doPluck();
+  }
+  if(t >= (up.voice || 0) && t >= (ev.voice || 0) && t >= voiceBusyUntil && t >= pluckBusyUntil){
+    doStandaloneVoice();
+    ev.voice = t + rnd(18,30);
+  }
+  go('chime',16,28,doChime);
+  go('gust',3,7,()=>gust(1));
+}
+
+function flow(){
+  if(!running || !ctx) return;
+  padV.forEach(p=>p.v.rel(3.2));
+  padV = [];
+  sIdx = -1;
+  sUntil = ctx.currentTime + .3;
+}
+
+function start(){
+  if(running) return;
+  setStatus('');
+  dropTimer(closeTm);
+  if(ctx){
+    const o = ctx;
+    ctx = null;
+    try{o.close().catch(()=>{});}catch(x){}
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC){
+    setStatus(T[lang].audioErr);
+    return;
+  }
+  try{
+    try{ctx = new AC({latencyHint:'playback'});}catch(x){ctx = new AC();}
+    ctx.resume().catch(()=>{});
+    const t0 = ctx.currentTime;
+    L = {}; B = {}; up = {gust:0}; ev = {}; padV = []; PN = pinkBuf(6);
+    cachedChimePool = null;
+    W = {
+      a:wave(vow([[920,1],[1420,.58],[2850,.12]]),40),
+      o:wave(vow([[580,1],[1040,.52],[2750,.08]]),40)
+    };
+
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.knee.value = 20;
+    comp.ratio.value = 3;
+    comp.attack.value = .03;
+    comp.release.value = .4;
+
+    mst = ctx.createGain();
+    mst.gain.setValueAtTime(0,t0);
+    mst.gain.linearRampToValueAtTime(S.master,t0 + 1.5);
+    comp.connect(mst);
+    mst.connect(ctx.destination);
+
+    mix = ctx.createGain();
+    dryG = ctx.createGain();
+    rvIn = ctx.createGain();
+    rvWet = ctx.createGain();
+
+    mix.connect(dryG);
+    mix.connect(rvIn);
+    dryG.connect(comp);
+
+    const cv = ctx.createConvolver(),rh = filt('highpass',260,.55),rl = filt('lowpass',15500,.5);
+    cv.buffer = mkIR(4.9);
+    rvWet.gain.value = .75;
+    rvIn.connect(rh);
+    rh.connect(cv);
+    cv.connect(rl);
+    rl.connect(rvWet);
+    rvWet.connect(comp);
+
+    padF = filt('lowpass',PAD_CFG.cutoffHz,PAD_CFG.resonance);
+    const padDrive = ctx.createWaveShaper();
+    padDrive.curve = mkDriveCurve(PAD_CFG.warmth);
+    const padPocket = ctx.createBiquadFilter();
+    padPocket.type = 'peaking';
+    padPocket.frequency.value = 3200;
+    padPocket.Q.value = 1.4;
+    padPocket.gain.value = -4.5;
+
+    const padChDry = ctx.createGain(),padChWet = ctx.createGain();
+    padChDry.gain.value = 1 - PAD_CFG.chorus * .25;
+    padChWet.gain.value = PAD_CFG.chorus * .55;
+    const chDlyL = ctx.createDelay(.05),chDlyR = ctx.createDelay(.05);
+    chDlyL.delayTime.value = .016;
+    chDlyR.delayTime.value = .021;
+    const chPanL = ctx.createStereoPanner(),chPanR = ctx.createStereoPanner();
+    chPanL.pan.value = -.85;
+    chPanR.pan.value = .85;
+    const chLfo = ctx.createOscillator(),chDepthL = ctx.createGain(),chDepthR = ctx.createGain();
+    chLfo.frequency.value = .35;
+    chDepthL.gain.value = .0035;
+    chDepthR.gain.value = -.0035;
+    chLfo.connect(chDepthL);chDepthL.connect(chDlyL.delayTime);
+    chLfo.connect(chDepthR);chDepthR.connect(chDlyR.delayTime);
+    chLfo.start();
+
+    const padLowCut = filt('highpass',125,.65);
+    const padOut = ctx.createGain();
+    padF.connect(padDrive);
+    padDrive.connect(padPocket);
+    padPocket.connect(padChDry);padChDry.connect(padOut);
+    padPocket.connect(chDlyL);chDlyL.connect(chPanL);chPanL.connect(padChWet);
+    padPocket.connect(chDlyR);chDlyR.connect(chPanR);chPanR.connect(padChWet);
+    padChWet.connect(padOut);
+    padOut.connect(padLowCut);
+    lay('pad',.55,1,padLowCut,mix);
+
+    const padLfo = ctx.createOscillator(),padLfoGain = ctx.createGain();
+    padLfo.type = 'sine';
+    padLfo.frequency.value = PAD_CFG.lfoRate;
+    padLfoGain.gain.value = PAD_CFG.cutoffHz * .6 * PAD_CFG.lfoDepth;
+    padLfo.connect(padLfoGain);
+    padLfoGain.connect(padF.frequency);
+    padLfo.start();
+
+    const pluckHp = filt('highpass',180,.5);
+    lay('pluck',.5,1,pluckHp);
+    const voiceHp = filt('highpass',165,.5),voiceLp = filt('lowpass',3500,.4);
+    voiceHp.connect(voiceLp);
+    lay('voice',1,.45,voiceLp);
+    lay('chime',.9,.8,filt('highpass',900,.5));
+
+    const ns = ctx.createBufferSource();
+    ns.buffer = PN;
+    ns.loop = true;
+    const h = filt('highpass',150,.5),bp = filt('lowpass',1800,.5),bg = ctx.createGain(),bi = ctx.createGain();
+    bg.gain.value = 1;
+    ns.connect(h);
+    h.connect(bp);
+    bp.connect(bg);
+    bg.connect(bi);
+    ns.start();
+
+    const l2 = ctx.createOscillator(),d1 = ctx.createGain(),d2 = ctx.createGain();
+    l2.frequency.value = 1 / 22;
+    d1.gain.value = .15;
+    d2.gain.value = 280;
+    l2.connect(d1);
+    l2.connect(d2);
+    d1.connect(bg.gain);
+    d2.connect(bp.frequency);
+    l2.start();
+    B = {bp,bg};
+    lay('breath',.385,1,bi);
+
+    running = true;
+    $('#chord').textContent = activeChordReadout();
+    bringUp(1,true);
+    tk = setInterval(tick,500);
+    $('#go').textContent = T[lang].stop;
+  }catch(err){
+    running = false;
+    $('#go').textContent = T[lang].play;
+    setStatus(T[lang].audioErr);
+  }
+}
+
+function stop(){
+  const was = running;
+  running = false;
+  clearInterval(tk);
+  TIMERS.forEach(clearTimeout);
+  TIMERS.clear();
+  stopPrevVoice = null;
+  pendingPluckTimer = null;
+  pluckBusyUntil = 0;
+  chimeBusyUntil = 0;
+  voiceBusyUntil = 0;
+  const c = ctx;
+  if(c && was && mst){
+    const t = c.currentTime;
+    mst.gain.cancelScheduledValues(t);
+    mst.gain.setValueAtTime(mst.gain.value,t);
+    mst.gain.setTargetAtTime(0,t,1.9);
+    closeTm = later(()=>{
+      if(ctx === c){
+        try{c.close().catch(()=>{});}catch(e){}
+        ctx = null;
+      }
+    },9500);
+  }else if(c){
+    try{c.close().catch(()=>{});}catch(e){}
+    if(ctx === c) ctx = null;
+  }
+  padV = [];
+  L = {};
+  $('#go').textContent = T[lang].play;
+}
+
+function targetKeyForMode(modeKey){
+  if(modeKey === 'dor'){
+    return S.isMin ? S.key : ((S.majKey + 9) % 12);
+  }
+  if(modeKey === 'lyd' || modeKey === 'mix' || modeKey === 'pen'){
+    return S.isMin ? ((S.key + 3) % 12) : S.key;
+  }
+  return S.key;
+}
+
+function selectBottomMode(modeKey){
+  const nextKey = targetKeyForMode(modeKey);
+  S.key = nextKey;
+  if(modeKey === 'dor'){
+    S.isMin = true;
+    S.majKey = (nextKey + 3) % 12;
+  }else if(modeKey === 'lyd' || modeKey === 'mix' || modeKey === 'pen'){
+    S.isMin = false;
+    S.majKey = nextKey;
+  }
+  S.mode = modeKey;
+  refresh();
+}
+
+function modeSampleChords(modeKey){
+  const kIdx = targetKeyForMode(modeKey);
+  const arr = MODES[modeKey] || MODES.maj;
+  const len = arr.length;
+  if(modeKey === 'pen'){
+    const tones = [0,1,2,3,4].map(i=>NN[(kIdx + arr[i % len]) % 12]);
+    return tones.slice(0,4).join(' ');
+  }
+  const degsToShow = modeKey === 'lyd' ? [0,1,4] : [0,3,6];
+  return degsToShow.map(d=>{
+    const rSemi = arr[d % len];
+    const tSemi = arr[(d + 2) % len] + (d + 2 >= len ? 12 : 0);
+    const fSemi = arr[(d + 4) % len] + (d + 4 >= len ? 12 : 0);
+    const rootNote = NN[(kIdx + rSemi) % 12];
+    const thirdDiff = tSemi - rSemi;
+    const fifthDiff = fSemi - rSemi;
+    if(thirdDiff === 3 && fifthDiff === 7){
+      return NN[(kIdx + rSemi + 3) % 12];
+    }
+    return rootNote + (fifthDiff === 6 ? 'dim' : '');
+  }).join(' ');
+}
+
+function updateModeHints(){
+  document.querySelectorAll('#modes button').forEach(b=>{
+    const m = b.dataset.m;
+    const lbl = T[lang][m] || MN[m];
+    b.innerHTML = `<span>${lbl}</span><span class="m-chords">${modeSampleChords(m)}</span>`;
+  });
+}
+
+function activeChordReadout(){
+  if(S.mode === 'dor' || S.mode === 'min') return NN[S.key] + 'm';
+  if(S.mode === 'lyd') return NN[S.key] + ' lyd';
+  if(S.mode === 'mix') return NN[S.key] + '7';
+  if(S.mode === 'pen') return NN[S.key] + (S.isMin ? 'm5' : '5');
+  return NN[S.key];
+}
+
+function refresh(){
+  setHue();
+  cachedChimePool = null;
+  const activeMinKey = (S.majKey + 9) % 12;
+  document.querySelectorAll('#dial .k-maj').forEach(b=>{
+    const k = +b.dataset.k;
+    b.setAttribute('aria-pressed',!S.isMin && k === S.majKey);
+  });
+  document.querySelectorAll('#dial .k-min').forEach(b=>{
+    const mk = +b.dataset.mk;
+    b.setAttribute('aria-pressed',S.isMin && mk === activeMinKey);
+  });
+  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m === S.mode));
+  updateModeHints();
+  $('#chord').textContent = activeChordReadout();
+  if(running) flow();
+}
+
+NN.forEach((nm,i)=>{
+  const a = i / 12 * 2 * Math.PI;
+  const sinA = Math.sin(a),cosA = Math.cos(a);
+
+  const bMaj = document.createElement('button');
+  bMaj.type = 'button';
+  bMaj.className = 'k-maj';
+  bMaj.textContent = nm;
+  bMaj.dataset.k = i;
+  bMaj.style.left = (50 + 44.2 * sinA) + '%';
+  bMaj.style.top = (50 - 44.2 * cosA) + '%';
+  bMaj.onclick = ()=>{
+    S.majKey = i;
+    S.isMin = false;
+    S.key = i;
+    S.mode = 'maj';
+    refresh();
+  };
+  $('#dial').appendChild(bMaj);
+
+  const minIdx = (i + 9) % 12;
+  const bMin = document.createElement('button');
+  bMin.type = 'button';
+  bMin.className = 'k-min';
+  bMin.textContent = NN[minIdx] + 'm';
+  bMin.dataset.mk = minIdx;
+  bMin.style.left = (50 + 27.6 * sinA) + '%';
+  bMin.style.top = (50 - 27.6 * cosA) + '%';
+  bMin.onclick = ()=>{
+    S.majKey = i;
+    S.isMin = true;
+    S.key = minIdx;
+    S.mode = 'min';
+    refresh();
+  };
+  $('#dial').appendChild(bMin);
+});
+
+BOTTOM_MODES.forEach(m=>{
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.m = m;
+  b.onclick = ()=>selectBottomMode(m);
+  $('#modes').appendChild(b);
+});
+
+function row(host,name,min,max,step,val,fmt,fn){
+  const l = document.createElement('label'),s = document.createElement('span'),i = document.createElement('input'),o = document.createElement('span');
+  s.dataset.t = name;
+  i.type = 'range';
+  i.min = min;
+  i.max = max;
+  i.step = step;
+  i.value = val;
+  o.textContent = fmt(val);
+  UPD.push(()=>{o.textContent = fmt(+i.value);});
+  i.oninput = ()=>{o.textContent = fmt(+i.value); fn(+i.value);};
+  l.append(s,i,o);
+  $(host).appendChild(l);
+}
+
+Object.keys(REF).forEach(k=>{
+  const [g,p] = REF[k];
+  S.vol[k] = g;
+  row('#layers',k,0,100,1,p,v=>Math.round(v),v=>{
+    const gv = (v / p) * g;
+    S.vol[k] = gv;
+    if(running && L[k]) L[k].fd.gain.setTargetAtTime(gv,ctx.currentTime,.1);
+  });
+});
+
+$('#go').onclick = ()=>running ? stop() : start();
+document.querySelectorAll('.lang button').forEach(b=>{
+  b.onclick = ()=>{
+    lang = b.dataset.l;
+    try{localStorage.setItem('lang',lang);}catch(e){}
+    apply();
+  };
+});
+
+$('#qrMount').innerHTML = buildQrSvg(JAR_URL);
+$('#copyCard').onclick = ()=>{
+  const btn = $('#copyCard');
+  const mark = ()=>{
+    btn.dataset.done = '1';
+    btn.textContent = T[lang].copied;
+    setTimeout(()=>{delete btn.dataset.done; btn.textContent = T[lang].copy;},1800);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(CARD_NUM).then(mark).catch(()=>{});
+  }
+};
+
+apply();
+refresh();
+</script>
+</body>
+</html>
