@@ -1227,7 +1227,7 @@ function modeSampleChords(modeKey){
     const thirdDiff = tSemi - rSemi;
     const fifthDiff = fSemi - rSemi;
     if(thirdDiff === 3 && fifthDiff === 7){
-      return NN[(kIdx + rSemi + 3) % 12];
+      return rootNote + 'm';
     }
     return rootNote + (fifthDiff === 6 ? 'dim' : '');
   }).join(' ');
