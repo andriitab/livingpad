@@ -1002,22 +1002,27 @@ function doStandaloneVoice(){
   if(!running || stopping || !ctx) return;
   const now = ctx.currentTime;
   if(now < voiceBusyUntil || now < pluckBusyUntil) return;
-  const base = curSceneNotes.length ? curSceneNotes : [0,2,4,6,7];
-  const pool = safeDegs([...new Set(base)]);
-  const fallbackDeg = pool[Math.random() * pool.length | 0] ?? 0;
-  doVoiceFromPool(fallbackDeg,pool);
+  const base = curSceneNotes.length ? curSceneNotes : [0,2,4,5,7];
+  const pool = safeDegs([...new Set(base)]).filter(isDelicateVoiceDeg);
+  const safePool = pool.length ? pool : [0,2,4,5,7];
+  const fallbackDeg = safePool[Math.random() * safePool.length | 0] ?? 0;
+  doVoiceFromPool(fallbackDeg,safePool);
 }
 
 function isDelicateVoiceDeg(deg){
   const len = curModeLen();
   const norm = ((deg % len) + len) % len;
+  if(S.mode === 'maj' && norm === 6) return true;
   return norm !== 6;
 }
 
 function stepFromPrevDeg(prevDeg){
   const stepSize = Math.random() < .82 ? 1 : 2;
   const dir = Math.random() < .5 ? 1 : -1;
-  return prevDeg + dir * stepSize;
+  const cand = prevDeg + dir * stepSize;
+  if(isDelicateVoiceDeg(cand)) return cand;
+  const alt = cand + dir;
+  return isDelicateVoiceDeg(alt) ? alt : prevDeg;
 }
 
 function doVoiceFromPool(lastDeg,pool){
@@ -1025,7 +1030,9 @@ function doVoiceFromPool(lastDeg,pool){
   const now = ctx.currentTime;
   if(now < voiceBusyUntil) return;
 
-  const srcPool = (pool && pool.length) ? pool : safeDegs([...new Set(curSceneNotes.length ? curSceneNotes : [0,2,4,6,7])]);
+  const rawPool = (pool && pool.length) ? pool : safeDegs([...new Set(curSceneNotes.length ? curSceneNotes : [0,2,4,5,7])]);
+  const filteredPool = rawPool.filter(isDelicateVoiceDeg);
+  const srcPool = filteredPool.length ? filteredPool : [0,2,4,5,7];
   const prevDeg = srcPool[Math.random() * srcPool.length | 0];
   const degs = [prevDeg];
 
@@ -1043,10 +1050,10 @@ function doVoiceFromPool(lastDeg,pool){
       nextDeg = cands[Math.random() * cands.length | 0];
     }else{
       const fallback = stepFromPrevDeg(prevDeg);
-      if(fallback !== prevDeg) nextDeg = fallback;
+      if(fallback !== prevDeg && isDelicateVoiceDeg(fallback)) nextDeg = fallback;
     }
 
-    if(nextDeg !== null) degs.push(nextDeg);
+    if(nextDeg !== null && isDelicateVoiceDeg(nextDeg)) degs.push(nextDeg);
   }
 
   const ms = degs.map(d=>tn() + off(d));
@@ -1091,7 +1098,7 @@ const HARMONIC_SCENES = [
   {d:8.5,  p:[4,7,2,1]},
   {d:11.0, p:[2,4,7,5]},
   {d:8.0,  p:[0,4,7,2]},
-  {d:9.5,  p:[4,6,7,2]},
+  {d:9.5,  p:[4,5,7,2]},
   {d:8.5,  p:[1,4,7]},
   {d:10.5, p:[0,2,5,7]}
 ];
