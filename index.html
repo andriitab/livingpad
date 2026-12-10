@@ -87,32 +87,28 @@ h1 .w2{color:#a2df53}
 
 p.lead{margin:0 0 18px;color:var(--mut);max-width:36ch}
 
-.dial{position:relative;width:100%;max-width:368px;aspect-ratio:1;margin:0 auto 20px}
-.dial::before{
-  content:"";position:absolute;inset:24%;border-radius:50%;
-  border:1px dashed hsl(var(--h) 18% 24% / .45);pointer-events:none
-}
+.dial{position:relative;width:100%;max-width:348px;aspect-ratio:1;margin:0 auto 20px}
 .core{
-  position:absolute;inset:32%;border-radius:50%;
-  background:radial-gradient(circle,var(--glow) 0%,transparent 70%);opacity:.45;
+  position:absolute;inset:14%;border-radius:50%;
+  background:radial-gradient(circle,var(--glow) 0%,transparent 74%);opacity:.65;
   pointer-events:none
 }
 .mid{
   position:absolute;inset:0;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:2px;pointer-events:none;z-index:1
+  align-items:center;justify-content:center;gap:4px;pointer-events:none;z-index:1
 }
-#chord{font-size:48px;line-height:1;font-weight:700}
-#relMin{font-size:13px;line-height:1;font-weight:700;color:var(--mut)}
+#chord{font-size:52px;line-height:1;font-weight:700}
+#relMin{font-size:13.5px;line-height:1;font-weight:700;color:var(--mut)}
 
 .dial button.k-key{
-  position:absolute;width:16.2%;aspect-ratio:1;transform:translate(-50%,-50%);
+  position:absolute;width:14.6%;aspect-ratio:1;transform:translate(-50%,-50%);
   border-radius:50%;border:1px solid var(--line);background:var(--srf);
   color:var(--ink);padding:0;cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;z-index:2;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1;z-index:2;
   transition:background-color .2s,color .2s,border-color .2s
 }
 .dial button.k-key .k-main{font:700 13.5px Arial,sans-serif}
-.dial button.k-key .k-sub{font:600 9.5px Arial,sans-serif;opacity:.75}
+.dial button.k-key .k-sub{font:600 9px Arial,sans-serif;opacity:.8}
 button.k-key[aria-pressed="true"]{
   background:var(--acc)!important;color:var(--on)!important;border-color:var(--acc)!important
 }
@@ -270,11 +266,11 @@ const PAD_FILES = [
 const PAD_GAIN_SCALE = 0.75;
 
 const REF = {
-  pad:[PAD_GAIN_SCALE * (42 / 40),42],
-  pluck:[.6 * (34 / 50),34],
-  voice:[.5 * (51 / 44),51],
-  chime:[.45 * (52 / 52),52],
-  breath:[.03 * (53 / 48),53]
+  pad:[0.506250,27],
+  pluck:[0.408,34],
+  voice:[0.647676,57],
+  chime:[0.45,52],
+  breath:[0.033125,53]
 };
 
 const S = {
@@ -506,34 +502,42 @@ function cleanupPadTrack(tr){
   try{if(tr.lfoGain) tr.lfoGain.disconnect();}catch(e){}
 }
 
+const smoothstep = p => {
+  const c = Math.min(1, Math.max(0, p));
+  return c * c * (3 - 2 * c);
+};
+
+function trackEnvAt(tr, now){
+  if(tr.mode === 'in'){
+    const p = (now - tr.startedAt) / tr.durationMs;
+    if(p >= 1) tr.mode = 'hold';
+    return smoothstep(p);
+  }
+  if(tr.mode === 'out'){
+    const p = (now - tr.fadeStartedAt) / tr.fadeDurationMs;
+    return p >= 1 ? 0 : tr.startEnv * (1 - smoothstep(p));
+  }
+  return 1;
+}
+
 function updatePadEnvelopes(){
   const now = performance.now();
   const nextTracks = [];
   for(const tr of padTracks){
-    let env = 0;
-    if(tr.mode === 'in'){
-      const p = Math.min(1, Math.max(0, (now - tr.startedAt) / tr.durationMs));
-      env = p * p * (3 - 2 * p);
-      if(p >= 1) tr.mode = 'hold';
-    }else if(tr.mode === 'hold'){
-      env = 1;
-    }else if(tr.mode === 'out'){
-      const p = Math.min(1, Math.max(0, (now - tr.fadeStartedAt) / tr.fadeDurationMs));
-      env = tr.startEnv * (1 - p * p * (3 - 2 * p));
-      if(p >= 1){
-        cleanupPadTrack(tr);
-        continue;
-      }
+    if(tr.mode === 'out' && (now - tr.fadeStartedAt) >= tr.fadeDurationMs){
+      cleanupPadTrack(tr);
+      continue;
     }
+    const env = trackEnvAt(tr, now);
     const breathPhase = (now * 0.001) * (2 * Math.PI / 18.0) + (tr.phaseOffset || 0);
     const slowBreath = 1 + 0.14 * Math.sin(breathPhase);
-    const targetVol = Math.max(0, Math.min(1, S.vol.pad * S.master * env * slowBreath));
+    const padGain = S.vol.pad * S.master;
     try{
       if(tr.hasWebAudioGraph && ctx && tr.env){
         tr.env.gain.setTargetAtTime(Math.max(0, env * slowBreath), ctx.currentTime, 0.08);
-        tr.audio.volume = Math.max(0, Math.min(1, S.vol.pad * S.master));
+        tr.audio.volume = Math.max(0, Math.min(1, padGain));
       }else{
-        tr.audio.volume = targetVol;
+        tr.audio.volume = Math.max(0, Math.min(1, padGain * env * slowBreath));
       }
     }catch(e){}
     nextTracks.push(tr);
@@ -1046,10 +1050,7 @@ function doVoiceFromPool(lastDeg,pool){
     }
 
     if(cands.length){
-      const nextDeg = cands[Math.random() * cands.length | 0];
-      if(isAllowedVoiceTransition(prevDeg,nextDeg)){
-        degs.push(nextDeg);
-      }
+      degs.push(cands[Math.random() * cands.length | 0]);
     }
   }
 
@@ -1421,8 +1422,8 @@ NN.forEach((nm,i)=>{
   bKey.className = 'k-key';
   bKey.dataset.k = i;
   bKey.setAttribute('aria-label', `${nm} (relative minor ${minNm})`);
-  bKey.style.left = (50 + 41.8 * sinA) + '%';
-  bKey.style.top = (50 - 41.8 * cosA) + '%';
+  bKey.style.left = (50 + 42.5 * sinA) + '%';
+  bKey.style.top = (50 - 42.5 * cosA) + '%';
 
   const spMain = document.createElement('span');
   spMain.className = 'k-main';
