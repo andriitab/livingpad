@@ -850,6 +850,12 @@ function startPadTrack(keyIdx, fadeInSec){
     armLoopCrossfade();
   }, {once:true});
 
+  audio.addEventListener('pause', ()=>{
+    if(running && !stopping && !audio.ended && tr.mode !== 'out'){
+      stop();
+    }
+  });
+
   audio.addEventListener('ended', ()=>{
     if(!tr.loopTriggered && tr.mode !== 'out' && running && !stopping && curPadKey === keyIdx){
       tr.loopTriggered = true;
@@ -1742,6 +1748,18 @@ function flow(){
   if(ctx) sUntil = ctx.currentTime + .3;
 }
 
+function syncMediaSession(){
+  if(!('mediaSession' in navigator)) return;
+  try{
+    navigator.mediaSession.playbackState = running ? 'playing' : 'none';
+    const handleStopAction = ()=>{
+      stop();
+    };
+    navigator.mediaSession.setActionHandler('stop', handleStopAction);
+    navigator.mediaSession.setActionHandler('pause', handleStopAction);
+  }catch(e){}
+}
+
 function start(){
   if(running) return;
   setStatus('');
@@ -1764,6 +1782,7 @@ function start(){
     tk = setInterval(tick,500);
     padEnvTm = setInterval(updatePadEnvelopes,50);
     $('#go').textContent = T[lang].stop;
+    syncMediaSession();
   }catch(err){
     running = false;
     stopping = false;
@@ -1826,6 +1845,7 @@ function stop(){
   }
 
   $('#go').textContent = T[lang].play;
+  syncMediaSession();
 }
 
 function activeChordReadout(){
