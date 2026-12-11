@@ -263,7 +263,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{
 </main>
 
 <script>
-const APP_VERSION = '10.06';
+const APP_VERSION = '10.07';
 const NN = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const MODES = {
   maj:[0,2,4,5,7,9,11],
@@ -287,44 +287,44 @@ const PAD_FILES = [
 
 // [опорний gain, початкове значення слайдера 0..100, опорне значення слайдера]
 const REF = {
-  pad:[0.506250, 21, 18],
-  pluck:[0.408, 86, 34],
-  voice:[0.647676, 100, 57],
-  chime:[0.45, 91, 52],
-  breath:[0.033125, 66, 53]
+  pad:[0.506250, 19, 18],
+  pluck:[0.408, 64, 34],
+  voice:[0.647676, 90, 57],
+  chime:[0.45, 71, 52],
+  breath:[0.033125, 60, 53]
 };
 
 // 3 ритми бас-бочки у 4/4 (16 кроків = 1/16):
 const KICK_44 = [
-  {id:'straight44', en:'Straight',  uk:'Прямий',   steps:[1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]},
-  {id:'pop44',      en:'Pop Groove',uk:'Поп',      steps:[1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0]},
-  {id:'tumTum44',   en:'Tum-Tum',   uk:'Тум-тум',  steps:[1,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,0,0]}
+  {id:'straight44', en:'Straight',   uk:'Рівний',       steps:[1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]},
+  {id:'pop44',      en:'Syncopated', uk:'Синкопований', steps:[1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0]},
+  {id:'tumTum44',   en:'Two-Beat',   uk:'Дві чверті',   steps:[1,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,0,0]}
 ];
 
 // 3 ритми бас-бочки у 6/8 (12 кроків = 1/16):
 const KICK_68 = [
-  {id:'straight68', en:'Straight',  uk:'Прямий',   steps:[1,0,0,0,0,0, 1,0,0,0,0,0]},
-  {id:'pop68',      en:'Pop Groove',uk:'Поп',      steps:[1,0,0,0,1,0, 1,0,0,0,0,0]},
-  {id:'tumTum68',   en:'Tum-Tum',   uk:'Тум-тум',  steps:[1,0,0,0,0,0, 0,0,0,0,1,0]}
+  {id:'straight68', en:'Straight',   uk:'Рівний',       steps:[1,0,0,0,0,0, 1,0,0,0,0,0]},
+  {id:'pop68',      en:'Syncopated', uk:'Синкопований', steps:[1,0,0,0,1,0, 1,0,0,0,0,0]},
+  {id:'tumTum68',   en:'Two-Beat',   uk:'Дві чверті',   steps:[1,0,0,0,0,0, 0,0,0,0,1,0]}
 ];
 
 // 3 ритми шейкера у 4/4 (16 кроків = 1/16):
 const SHAKER_44 = [
   {
     id:'shStraight44',
-    en:'Cha-Ka Sha-Ka',
-    uk:'Чака-шака',
+    en:'Straight 16ths',
+    uk:'Рівний шістнадцятими',
     steps:[
+      {v:0.62,t:'cha'},{v:0,t:'none'},{v:0.40,t:'ka'},{v:0.13,t:'sha'},
+      {v:0.86,t:'cha'},{v:0,t:'none'},{v:0.40,t:'ka'},{v:0.13,t:'sha'},
       {v:0.62,t:'cha'},{v:0,t:'none'},{v:0.40,t:'ka'},{v:0.22,t:'sha'},
-      {v:0.86,t:'cha'},{v:0,t:'none'},{v:0.40,t:'ka'},{v:0.22,t:'sha'},
-      {v:0.62,t:'cha'},{v:0,t:'none'},{v:0.40,t:'ka'},{v:0.22,t:'sha'},
-      {v:0.86,t:'cha'},{v:0,t:'none'},{v:0.54,t:'ka'},{v:0,t:'none'}
+      {v:0.86,t:'cha'},{v:0,t:'none'},{v:0.54,t:'ka'},{v:0.13,t:'sha'}
     ]
   },
   {
     id:'shSnare44',
-    en:'Snare Beat',
-    uk:'На снейр (2 & 4)',
+    en:'Backbeat (2 & 4)',
+    uk:'На 2 і 4',
     steps:[
       {v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},
       {v:0.85,t:'snare'},{v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},
@@ -334,12 +334,12 @@ const SHAKER_44 = [
   },
   {
     id:'shToFour44',
-    en:'Sha-Ka-Cha 4',
-    uk:'Ша-ка-ча до 4',
+    en:'Lead-in to 4',
+    uk:'Підхід до 4',
     steps:[
       {v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},
       {v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},
-      {v:0,t:'none'},{v:0,t:'none'},{v:0.42,t:'sha'},{v:0.60,t:'ka'},
+      {v:0,t:'none'},{v:0,t:'none'},{v:0.22,t:'sha'},{v:0.36,t:'ka'},
       {v:0.84,t:'cha'},{v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'}
     ]
   }
@@ -349,8 +349,8 @@ const SHAKER_44 = [
 const SHAKER_68 = [
   {
     id:'shStraight68',
-    en:'Chak ShaKaChak',
-    uk:'Чак-шакачак',
+    en:'Compound Groove',
+    uk:'Тріольний грув',
     steps:[
       {v:0.72,t:'cha'},{v:0,t:'none'},{v:0.42,t:'sha'},
       {v:0.54,t:'ka'},{v:0.78,t:'cha'},{v:0,t:'none'},
@@ -360,8 +360,8 @@ const SHAKER_68 = [
   },
   {
     id:'shSnare68',
-    en:'Accent Groove',
-    uk:'Грув на 2-гу',
+    en:'Accent on Beat 2',
+    uk:'Акцент на 2-гу долю',
     steps:[
       {v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},
       {v:0.58,t:'ka'},{v:0.84,t:'cha'},{v:0,t:'none'},
@@ -371,8 +371,8 @@ const SHAKER_68 = [
   },
   {
     id:'shToFour68',
-    en:'Sha-Ka-Cha 2nd',
-    uk:'Ша-ка-ча на 2-гу',
+    en:'Lead-in to Beat 2',
+    uk:'Підхід до 2-ї долі',
     steps:[
       {v:0,t:'none'},{v:0,t:'none'},{v:0.55,t:'sha'},
       {v:0.68,t:'ka'},{v:0.84,t:'cha'},{v:0,t:'none'},
@@ -382,9 +382,9 @@ const SHAKER_68 = [
   }
 ];
 
-const DEFAULT_KICK_SLIDER = 81;
-const DEFAULT_SHAKER_SLIDER = 52;
-const DEFAULT_TEMPO = 75;
+const DEFAULT_KICK_SLIDER = 65;
+const DEFAULT_SHAKER_SLIDER = 91;
+const DEFAULT_TEMPO = 67;
 
 const S = {
   majKey:7,
@@ -1004,8 +1004,11 @@ function ensureAudioContext(){
     dryG = ctx.createGain();
     rvIn = ctx.createGain();
     rvWet = ctx.createGain();
+
+    // Бочка і шейкер окремо від mst, щоб загальний фейдаут педу/шарів не прибирає їхню гучність
     drumBus = ctx.createGain();
     drumBus.gain.value = S.drumVol;
+    drumBus.connect(ctx.destination);
 
     shakerBus = ctx.createGain();
     shakerBus.gain.value = S.shakerVol;
@@ -1013,13 +1016,12 @@ function ensureAudioContext(){
     const shakerHp = filt('highpass', 310, 0.5);
     shakerBus.connect(shakerHp);
     shakerHp.connect(shakerLp);
-    shakerLp.connect(comp);
+    shakerLp.connect(ctx.destination);
     shakerLp.connect(rvIn);
 
     mix.connect(dryG);
     mix.connect(rvIn);
     dryG.connect(comp);
-    drumBus.connect(comp);
 
     const cv = ctx.createConvolver(),rh = filt('highpass',260,.55),rl = filt('lowpass',15500,.5);
     cv.buffer = mkIR(4.9);
@@ -1694,21 +1696,6 @@ function outroBreeze(){
   }catch(e){}
 }
 
-function outroPlucks(){
-  if(!ctx || !L.pluck) return;
-  const base = curSceneNotes.length ? curSceneNotes : [0,2,4,7];
-  const root = tnp();
-  const notes = [
-    root + off(base[0] ?? 0),
-    root + off(base[1] ?? 2),
-    root + off(0)
-  ];
-  const panBase = rnd(-0.35, 0.35);
-  notes.forEach((m, idx)=>{
-    pluck(m, rnd(0.11, 0.16), panBase + (idx - 1) * 0.14, 2.2, 2.4 + idx * 0.52);
-  });
-}
-
 function outroWindChimes(){
   if(!ctx || !L.chime) return;
   const pool = chimePool();
@@ -1745,8 +1732,7 @@ function start(){
   try{
     const t0 = ctx.currentTime;
     mst.gain.cancelScheduledValues(t0);
-    mst.gain.setValueAtTime(0,t0);
-    mst.gain.linearRampToValueAtTime(S.master,t0 + 1.5);
+    mst.gain.setValueAtTime(S.master,t0);
 
     running = true;
     updateChordDisplay();
@@ -1780,27 +1766,32 @@ function stop(){
 
   if(wasRunning && ctx){
     outroBreeze();
-    outroPlucks();
     outroWindChimes();
   }
 
+  // Власний фейдаут педу
   beginFadeOutPadTracks(7.0);
   curPadKey = -1;
 
   const c = ctx;
-  if(c && wasRunning && mst){
+  if(c && wasRunning){
     const t = c.currentTime;
     try{
-      mst.gain.cancelScheduledValues(t);
-      mst.gain.setValueAtTime(Math.max(0.0001, mst.gain.value), t);
-      mst.gain.setTargetAtTime(0.0001, t, 2.3);
+      // Окремий фейдаут для шару подиху (оскільки раніше власного фейдауту на stop не мав) та інших шарів без чіпання mst/ритмів
+      ['breath','pluck','voice','chime'].forEach(k=>{
+        if(L[k] && L[k].gate){
+          L[k].gate.gain.cancelScheduledValues(t);
+          L[k].gate.gain.setValueAtTime(Math.max(0.0001, L[k].gate.gain.value), t);
+          L[k].gate.gain.setTargetAtTime(0.0001, t, 2.3);
+        }
+      });
     }catch(e){}
     closeTm = later(()=>{
       clearInterval(padEnvTm);
       padEnvTm = null;
       padTracks.forEach(cleanupPadTrack);
       padTracks = [];
-      if(ctx === c){
+      if(!anyRhythmActive() && ctx === c){
         try{c.close().catch(()=>{});}catch(e){}
         ctx = null;
         L = {};
@@ -1813,7 +1804,7 @@ function stop(){
     padEnvTm = null;
     padTracks.forEach(cleanupPadTrack);
     padTracks = [];
-    if(c){
+    if(!anyRhythmActive() && c){
       try{c.close().catch(()=>{});}catch(e){}
       if(ctx === c) ctx = null;
       L = {};
