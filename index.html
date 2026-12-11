@@ -264,7 +264,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{
 </main>
 
 <script>
-const APP_VERSION = '10.08';
+const APP_VERSION = '10.11';
 const NN = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const MODES = {
   maj:[0,2,4,5,7,9,11],
@@ -292,24 +292,21 @@ const REF = {
   pluck:[0.408, 64, 34],
   voice:[0.647676, 90, 57],
   chime:[0.45, 71, 52],
-  breath:[0.033125, 60, 53]
+  breath:[0.022, 45, 53]
 };
 
-// 3 ритми бас-бочки у 4/4 (16 кроків = 1/16):
 const KICK_44 = [
   {id:'straight44', en:'1 · 2 · 3 · 4', uk:'1 · 2 · 3 · 4', steps:[1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]},
   {id:'pop44',      en:'1 · &3',        uk:'1 · &3',        steps:[1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0]},
   {id:'tumTum44',   en:'1 · &2',        uk:'1 · &2',        steps:[1,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,0,0]}
 ];
 
-// 3 ритми бас-бочки у 6/8 (12 кроків = 1/16):
 const KICK_68 = [
   {id:'straight68', en:'1 · 4',     uk:'1 · 4',     steps:[1,0,0,0,0,0, 1,0,0,0,0,0]},
   {id:'pop68',      en:'1 · 3 · 4', uk:'1 · 3 · 4', steps:[1,0,0,0,1,0, 1,0,0,0,0,0]},
   {id:'tumTum68',   en:'1 · 6',     uk:'1 · 6',     steps:[1,0,0,0,0,0, 0,0,0,0,1,0]}
 ];
 
-// 3 ритми шейкера у 4/4 (16 кроків = 1/16):
 const SHAKER_44 = [
   {
     id:'shStraight44',
@@ -346,7 +343,6 @@ const SHAKER_44 = [
   }
 ];
 
-// 3 ритми шейкера у 6/8 (12 кроків = 1/16):
 const SHAKER_68 = [
   {
     id:'shStraight68',
@@ -383,8 +379,8 @@ const SHAKER_68 = [
   }
 ];
 
-const DEFAULT_KICK_SLIDER = 65;
-const DEFAULT_SHAKER_SLIDER = 65;
+const DEFAULT_KICK_SLIDER = 90;
+const DEFAULT_SHAKER_SLIDER = 80;
 const DEFAULT_TEMPO = 67;
 
 const S = {
@@ -398,8 +394,8 @@ const S = {
   kickIdx:-1,
   shakerIdx:-1,
   bpm:DEFAULT_TEMPO,
-  drumVol:(DEFAULT_KICK_SLIDER / 100) * 1.1,
-  shakerVol:(DEFAULT_SHAKER_SLIDER / 100) * 1.1
+  drumVol:(DEFAULT_KICK_SLIDER / 100) * 1.0,
+  shakerVol:(DEFAULT_SHAKER_SLIDER / 100) * 1.0
 };
 
 const $ = s => document.querySelector(s);
@@ -662,6 +658,11 @@ function cleanupPadTrack(tr){
   try{if(tr.lfoGain) tr.lfoGain.disconnect();}catch(e){}
 }
 
+function envCurveOut(p){
+  const c = Math.min(1, Math.max(0, p));
+  return Math.pow(1 - c, 2.2);
+}
+
 const smoothstep = p => {
   const c = Math.min(1, Math.max(0, p));
   return c * c * (3 - 2 * c);
@@ -675,7 +676,7 @@ function trackEnvAt(tr, now){
   }
   if(tr.mode === 'out'){
     const p = (now - tr.fadeStartedAt) / tr.fadeDurationMs;
-    return p >= 1 ? 0 : tr.startEnv * (1 - smoothstep(p));
+    return p >= 1 ? 0 : tr.startEnv * envCurveOut(p);
   }
   return 1;
 }
@@ -684,7 +685,7 @@ function updatePadEnvelopes(){
   const now = performance.now();
   const nextTracks = [];
   for(const tr of padTracks){
-    if(tr.mode === 'out' && (now - tr.fadeStartedAt) >= tr.fadeDurationMs + 350){
+    if(tr.mode === 'out' && (now - tr.fadeStartedAt) >= tr.fadeDurationMs + 150){
       cleanupPadTrack(tr);
       continue;
     }
@@ -695,7 +696,7 @@ function updatePadEnvelopes(){
     const level = Math.max(0, env * slowBreath);
     try{
       if(tr.hasWebAudioGraph && ctx && tr.env){
-        tr.env.gain.setTargetAtTime(level, ctx.currentTime, tr.mode === 'out' ? 0.03 : 0.08);
+        tr.env.gain.setTargetAtTime(level, ctx.currentTime, tr.mode === 'out' ? 0.025 : 0.08);
         tr.audio.volume = Math.max(0, Math.min(1, padGain));
       }else{
         tr.audio.volume = Math.max(0, Math.min(1, padGain * level));
@@ -764,7 +765,7 @@ function startPadTrack(keyIdx, fadeInSec){
     durationMs:(fadeInSec || 3.2) * 1000,
     startEnv:1,
     fadeStartedAt:0,
-    fadeDurationMs:7500,
+    fadeDurationMs:5000,
     phaseOffset:rnd(0, Math.PI * 2),
     hasWebAudioGraph:false,
     crossfadeSec:3.5,
@@ -795,7 +796,7 @@ function startPadTrack(keyIdx, fadeInSec){
       let curEnv = 1;
       if(tr.mode === 'in'){
         const pr = Math.min(1, Math.max(0, (now - tr.startedAt) / tr.durationMs));
-        curEnv = pr * pr * (3 - 2 * pr);
+        curEnv = smoothstep(pr);
       }else if(tr.mode === 'hold'){
         curEnv = 1;
       }
@@ -847,7 +848,7 @@ function startPadTrack(keyIdx, fadeInSec){
 
 function beginFadeOutPadTracks(fadeOutSec){
   const now = performance.now();
-  const durMs = (fadeOutSec || 7.5) * 1000;
+  const durMs = (fadeOutSec || 5.0) * 1000;
   for(const tr of padTracks){
     if(tr.loopTimer){
       dropTimer(tr.loopTimer);
@@ -856,10 +857,10 @@ function beginFadeOutPadTracks(fadeOutSec){
     let curEnv = 1;
     if(tr.mode === 'in'){
       const pr = Math.min(1, Math.max(0, (now - tr.startedAt) / tr.durationMs));
-      curEnv = pr * pr * (3 - 2 * pr);
+      curEnv = smoothstep(pr);
     }else if(tr.mode === 'out'){
       const pr = Math.min(1, Math.max(0, (now - tr.fadeStartedAt) / tr.fadeDurationMs));
-      curEnv = tr.startEnv * (1 - pr * pr * (3 - 2 * pr));
+      curEnv = tr.startEnv * envCurveOut(pr);
     }
     tr.mode = 'out';
     tr.startEnv = curEnv;
@@ -936,8 +937,8 @@ function makeShakerGrainBuf(sec){
   let lp1 = 0, lp2 = 0;
   for(let i = 0; i < n; i++){
     const raw = Math.random() * 2 - 1;
-    lp1 = lp1 * 0.68 + raw * 0.32;
-    lp2 = lp2 * 0.52 + lp1 * 0.48;
+    lp1 = lp1 * 0.56 + raw * 0.44;
+    lp2 = lp2 * 0.42 + lp1 * 0.58;
     d[i] = lp2;
   }
   return b;
@@ -1018,8 +1019,8 @@ function ensureAudioContext(){
 
     shakerBus = ctx.createGain();
     shakerBus.gain.value = S.shakerVol;
-    const shakerLp = filt('lowpass', 1580, 0.55);
-    const shakerHp = filt('highpass', 310, 0.5);
+    const shakerHp = filt('highpass', 650, 0.55);
+    const shakerLp = filt('lowpass', 4200, 0.65);
     shakerBus.connect(shakerHp);
     shakerHp.connect(shakerLp);
     shakerLp.connect(ctx.destination);
@@ -1029,6 +1030,7 @@ function ensureAudioContext(){
     mix.connect(rvIn);
     dryG.connect(comp);
 
+    // Реверберація: не чіпаємо, працює без фейдів
     const cv = ctx.createConvolver(),rh = filt('highpass',260,.55),rl = filt('lowpass',15500,.5);
     cv.buffer = mkIR(4.9);
     rvWet.gain.value = .75;
@@ -1047,27 +1049,31 @@ function ensureAudioContext(){
     lay('voice',1,.45,voiceLp);
     lay('chime',.9,.8,filt('highpass',900,.5));
 
+    // Подих: більше середини для злиття з шейкером, повітряний верх, помірна глибина
     const ns = ctx.createBufferSource();
     ns.buffer = PN;
     ns.loop = true;
-    const h = filt('highpass',190,.55);
-    const bp = filt('lowpass',1250,.65);
+    const h = filt('highpass', 1900, 0.55);
+    const midBody = filt('peaking', 2350, 0.75);
+    midBody.gain.value = 4.5;
+    const bp = filt('bandpass', 5400, 0.5);
     const bg = ctx.createGain();
     const bi = ctx.createGain();
-    bg.gain.value = 0.35;
+    bg.gain.value = 0.45;
     ns.connect(h);
-    h.connect(bp);
+    h.connect(midBody);
+    midBody.connect(bp);
     bp.connect(bg);
     bg.connect(bi);
     ns.start();
 
     const breathCycle = ctx.createOscillator();
     breathCycle.type = 'sine';
-    breathCycle.frequency.value = 1 / 26;
+    breathCycle.frequency.value = 1 / 44;
     const depthGain = ctx.createGain();
-    depthGain.gain.value = 0.32;
+    depthGain.gain.value = 0.05;
     const cutoffMod = ctx.createGain();
-    cutoffMod.gain.value = 520;
+    cutoffMod.gain.value = 450;
     breathCycle.connect(depthGain);
     breathCycle.connect(cutoffMod);
     depthGain.connect(bg.gain);
@@ -1075,7 +1081,7 @@ function ensureAudioContext(){
     breathCycle.start();
 
     B = {bp,bg,depthGain,cutoffMod};
-    lay('breath',.32,1,bi);
+    lay('breath',.58,1,bi);
     return true;
   }catch(e){
     setStatus(T[lang].audioErr);
@@ -1147,27 +1153,27 @@ function triggerSoftShaker(when, amp, kind){
   const bp = ctx.createBiquadFilter();
   bp.type = 'bandpass';
   if(kind === 'snare'){
-    bp.frequency.setValueAtTime(1420, when);
+    bp.frequency.setValueAtTime(2150, when);
     bp.Q.value = 0.75;
   }else if(kind === 'sha'){
-    bp.frequency.setValueAtTime(1100, when);
-    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(1650, when);
+    bp.Q.value = 0.85;
   }else if(kind === 'ka'){
-    bp.frequency.setValueAtTime(1340, when);
-    bp.Q.value = 0.95;
+    bp.frequency.setValueAtTime(2400, when);
+    bp.Q.value = 0.9;
   }else if(kind === 'cha'){
-    bp.frequency.setValueAtTime(1560, when);
+    bp.frequency.setValueAtTime(2950, when);
     bp.Q.value = 0.85;
   }else{
-    bp.frequency.setValueAtTime(1260, when);
+    bp.frequency.setValueAtTime(2000, when);
     bp.Q.value = 0.8;
   }
 
   const g = ctx.createGain();
-  const dur = kind === 'snare' ? 0.14 : (kind === 'cha' ? 0.125 : 0.09);
-  const atk = kind === 'cha' ? 0.012 : 0.016;
+  const dur = kind === 'snare' ? 0.135 : (kind === 'cha' ? 0.115 : 0.085);
+  const atk = kind === 'cha' ? 0.011 : 0.015;
   g.gain.setValueAtTime(0.0001, when);
-  g.gain.linearRampToValueAtTime(Math.max(0.01, amp * 0.68), when + atk);
+  g.gain.linearRampToValueAtTime(Math.max(0.01, amp * 0.65), when + atk);
   g.gain.exponentialRampToValueAtTime(0.0005, when + dur);
 
   src.connect(bp);
@@ -1418,16 +1424,16 @@ function chime(m,pk,pan,T,len){
 function gust(k){
   if(!B.bp || !B.bg || !ctx) return;
   const t = ctx.currentTime;
-  const peakGain = rnd(0.82, 1.05) * k;
-  const dipGain = rnd(0.04, 0.14) * k;
+  const peakGain = rnd(0.46, 0.54) * k;
+  const restGain = rnd(0.38, 0.44) * k;
   B.bp.frequency.cancelScheduledValues(t);
   B.bg.gain.cancelScheduledValues(t);
 
-  B.bp.frequency.setTargetAtTime(rnd(1350, 1750), t, rnd(1.4, 2.2));
-  B.bg.gain.setTargetAtTime(peakGain, t, rnd(1.2, 1.9));
+  B.bp.frequency.setTargetAtTime(rnd(6200, 7200), t, rnd(3.2, 4.6));
+  B.bg.gain.setTargetAtTime(peakGain, t, rnd(3.0, 4.4));
 
-  B.bp.frequency.setTargetAtTime(rnd(460, 720), t + 2.4, rnd(2.2, 3.4));
-  B.bg.gain.setTargetAtTime(dipGain, t + 2.4, rnd(2.0, 3.2));
+  B.bp.frequency.setTargetAtTime(rnd(4800, 5600), t + 5.0, rnd(4.0, 5.5));
+  B.bg.gain.setTargetAtTime(restGain, t + 5.0, rnd(3.8, 5.2));
 }
 
 function safeDegs(pool){
@@ -1614,7 +1620,7 @@ function bringUp(s,first){
   ev.pluck = up.pluck + 1;
   ev.voice = up.voice;
   ev.chime = t + 1.8;
-  ev.gust = t + 6.5;
+  ev.gust = t + 16.0;
 }
 
 function tick(){
@@ -1635,7 +1641,7 @@ function tick(){
     ev.voice = t + rnd(18,30);
   }
   go('chime',16,28,doChime);
-  go('gust',6.5,11.5,()=>gust(1));
+  go('gust',16.0,26.0,()=>gust(1));
 }
 
 function flow(){
@@ -1643,84 +1649,6 @@ function flow(){
   switchPadKey(3.4, 3.0);
   sIdx = -1;
   if(ctx) sUntil = ctx.currentTime + .3;
-}
-
-function outroBreeze(){
-  if(!ctx || !B.bp || !B.bg) return;
-  const t = ctx.currentTime;
-  try{
-    B.bg.gain.cancelScheduledValues(t);
-    B.bg.gain.setValueAtTime(Math.max(0.2, B.bg.gain.value), t);
-    B.bp.frequency.cancelScheduledValues(t);
-    B.bp.frequency.setValueAtTime(Math.max(900, B.bp.frequency.value), t);
-
-    B.bp.frequency.setTargetAtTime(1950, t + 0.15, 0.75);
-    B.bg.gain.setTargetAtTime(1.15, t + 0.15, 0.65);
-
-    B.bp.frequency.setTargetAtTime(520, t + 2.1, 1.5);
-    B.bg.gain.setTargetAtTime(0.02, t + 2.1, 1.6);
-
-    if(PN && L.breath){
-      const sh = ctx.createBufferSource();
-      sh.buffer = PN;
-      sh.loop = true;
-      const hp = filt('highpass', 2200, 0.7);
-      const bp = filt('bandpass', 2900, 2.2);
-      const lfo = ctx.createOscillator();
-      const lfoG = ctx.createGain();
-      const eg = ctx.createGain();
-
-      lfo.type = 'sine';
-      lfo.frequency.value = 0.28;
-      lfoG.gain.value = 750;
-      lfo.connect(lfoG);
-      lfoG.connect(bp.frequency);
-
-      eg.gain.setValueAtTime(0.0001, t);
-      eg.gain.linearRampToValueAtTime(0.18, t + 0.9);
-      eg.gain.exponentialRampToValueAtTime(0.0004, t + 6.2);
-
-      sh.connect(hp);
-      hp.connect(bp);
-      bp.connect(eg);
-      eg.connect(L.breath.in);
-
-      sh.start(t);
-      lfo.start(t);
-      sh.stop(t + 6.4);
-      lfo.stop(t + 6.4);
-      sh.onended = ()=>{
-        try{
-          hp.disconnect();
-          bp.disconnect();
-          lfo.disconnect();
-          lfoG.disconnect();
-          eg.disconnect();
-        }catch(e){}
-      };
-    }
-  }catch(e){}
-}
-
-function outroWindChimes(){
-  if(!ctx || !L.chime) return;
-  const pool = chimePool();
-  if(!pool.length) return;
-  const t0 = ctx.currentTime + 4.35;
-  const startIdx = Math.max(0, Math.min(pool.length - 4, Math.random() * Math.max(1, pool.length - 3) | 0));
-  const cluster = [
-    pool[startIdx],
-    pool[Math.min(pool.length - 1, startIdx + 2)],
-    pool[Math.max(0, startIdx + 1)],
-    pool[Math.min(pool.length - 1, startIdx + 3)]
-  ];
-  let cursor = t0;
-  cluster.forEach((m, idx)=>{
-    const drift = idx === 0 ? 0 : rnd(0.26, 0.44);
-    cursor += drift;
-    const len = rnd(2.2, 3.0);
-    chime(m, rnd(0.045, 0.08), rnd(-0.65, 0.65), cursor, len);
-  });
 }
 
 function start(){
@@ -1773,28 +1701,26 @@ function stop(){
   chimeBusyUntil = 0;
   voiceBusyUntil = 0;
 
-  if(wasRunning && ctx){
-    outroBreeze();
-    outroWindChimes();
-  }
-
-  // Плавний 7.5-секундний фейдаут педу до повної тиші
-  beginFadeOutPadTracks(7.5);
+  // Фейдаут є лише у педа і подиху; ревер не чіпаємо; інше просто зупиняється
+  beginFadeOutPadTracks(5.0);
   curPadKey = -1;
 
   const c = ctx;
   if(c && wasRunning){
     const t = c.currentTime;
     try{
-      ['breath','pluck','voice','chime'].forEach(k=>{
+      ['pluck','voice','chime'].forEach(k=>{
         if(L[k] && L[k].gate){
           L[k].gate.gain.cancelScheduledValues(t);
-          L[k].gate.gain.setValueAtTime(Math.max(0.0001, L[k].gate.gain.value), t);
-          L[k].gate.gain.setTargetAtTime(0.0001, t, 2.3);
+          L[k].gate.gain.setValueAtTime(0, t);
         }
       });
+      if(L.breath && L.breath.gate){
+        L.breath.gate.gain.cancelScheduledValues(t);
+        L.breath.gate.gain.setValueAtTime(Math.max(0.0001, L.breath.gate.gain.value), t);
+        L.breath.gate.gain.setTargetAtTime(0.0001, t, 1.45);
+      }
     }catch(e){}
-    // Закриваємо контекст і прибираємо треки із запасом після повного згасання педу
     closeTm = later(()=>{
       clearInterval(padEnvTm);
       padEnvTm = null;
@@ -1807,7 +1733,7 @@ function stop(){
         B = {};
       }
       stopping = false;
-    },9200);
+    },5400);
   }else{
     clearInterval(padEnvTm);
     padEnvTm = null;
@@ -1909,12 +1835,12 @@ Object.keys(REF).forEach(k=>{
 });
 
 row('#drumControls','drumVol',0,100,1,DEFAULT_KICK_SLIDER,v=>Math.round(v),v=>{
-  S.drumVol = (v / 100) * 1.1;
+  S.drumVol = (v / 100) * 1.0;
   if(ctx && drumBus) drumBus.gain.setTargetAtTime(S.drumVol, ctx.currentTime, 0.04);
 });
 
 row('#drumControls','shakerLevel',0,100,1,DEFAULT_SHAKER_SLIDER,v=>Math.round(v),v=>{
-  S.shakerVol = (v / 100) * 1.1;
+  S.shakerVol = (v / 100) * 1.0;
   if(ctx && shakerBus) shakerBus.gain.setTargetAtTime(S.shakerVol, ctx.currentTime, 0.04);
 });
 
