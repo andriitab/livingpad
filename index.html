@@ -142,6 +142,13 @@ input[type=range]::-moz-range-track{
 input[type=range]::-moz-range-thumb{
   width:18px;height:18px;border-radius:50%;background:var(--on);border:2.5px solid var(--acc)
 }
+.tempo-row{display:grid;grid-template-columns:96px 1fr 56px;align-items:center;gap:10px;padding:5px 0}
+.tempo-num{
+  width:100%;padding:4px 6px;border-radius:8px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);font:700 12.5px Arial,sans-serif;text-align:center
+}
+.tempo-num::-webkit-inner-spin-button,.tempo-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.tempo-num{-moz-appearance:textfield}
 
 .drums{
   margin-top:24px;padding:14px;border-radius:14px;
@@ -290,7 +297,7 @@ const PAD_FILES = [
 const REF = {
   pad:[0.506250, 20, 18],
   pluck:[0.408, 64, 34],
-  voice:[0.647676, 90, 57],
+  voice:[0.647676, 80, 57],
   chime:[0.45, 71, 52],
   breath:[0.022, 45, 53]
 };
@@ -381,7 +388,7 @@ const SHAKER_68 = [
 
 const DEFAULT_KICK_SLIDER = 90;
 const DEFAULT_SHAKER_SLIDER = 80;
-const DEFAULT_TEMPO = 67;
+const DEFAULT_TEMPO = 75;
 
 const S = {
   majKey:7,
@@ -622,7 +629,150 @@ let pluckBusyUntil = 0,chimeBusyUntil = 0,voiceBusyUntil = 0;
 let stopPrevVoice = null,pendingPluckTimer = null;
 let L = {},B = {},up = {},ev = {},padTracks = [],curPadKey = -1,sIdx = -1,sUntil = 0,curSceneNotes = [];
 let cachedChimePool = null,cachedChimeKey = '';
-let drumSchedTm = null,drumStep = 0,drumNextTime = 0;
+let drumSchedTm = null,drumStep = 0,drumNextTime = 0,shakerOutroTimers = [];
+let pendingShakerSwitch = null; // { targetIdx, prevIdx }
+
+function clearShakerOutro(){
+  shakerOutroTimers.forEach(clearTimeout);
+  shakerOutroTimers = [];
+  pendingShakerSwitch = null;
+}
+
+function scheduleShakerGrain(when, amp, kind, dur, atk){
+  if(!ctx || !shakerBus || !shakerBuf || kind === 'none') return;
+  const src = ctx.createBufferSource();
+  src.buffer = shakerBuf;
+
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  if(kind === 'snare'){
+    bp.frequency.setValueAtTime(2150, when);
+    bp.Q.value = 0.75;
+  }else if(kind === 'sha'){
+    bp.frequency.setValueAtTime(1650, when);
+    bp.Q.value = 0.85;
+  }else if(kind === 'ka'){
+    bp.frequency.setValueAtTime(2400, when);
+    bp.Q.value = 0.9;
+  }else if(kind === 'cha'){
+    bp.frequency.setValueAtTime(2950, when);
+    bp.Q.value = 0.85;
+  }else{
+    bp.frequency.setValueAtTime(2000, when);
+    bp.Q.value = 0.8;
+  }
+
+  const g = ctx.createGain();
+  // Зменшуємо саме велосіті удару (amp), а не загальну гучність каналу (S.shakerVol)
+  const safeAmp = Math.max(0.0001, amp * S.shakerVol);
+  const a = atk || (kind === 'cha' ? 0.011 : 0.015);
+  const d = dur || (kind === 'snare' ? 0.135 : (kind === 'cha' ? 0.115 : 0.085));
+
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.linearRampToValueAtTime(safeAmp, when + a);
+  g.gain.exponentialRampToValueAtTime(0.0004, when + d);
+
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(shakerBus);
+
+  const offset = rnd(0, Math.max(0.01, shakerBuf.duration - d - 0.02));
+  src.start(when, offset, d + 0.02);
+  src.onended = ()=>{try{bp.disconnect(); g.disconnect();}catch(e){}};
+}
+
+// Будуємо послідовність: поточний цикл до кінця + ще один повний цикл зі спадом велосіті до 0
+function buildFinishCurrentPlusFadeCycleSteps(shakerIdx){
+  const list = S.meter === '6/8' ? SHAKER_68 : SHAKER_44;
+  const pat = list[shakerIdx] || list[0];
+  const len = pat.steps.length;
+  const phase = ((drumStep % len) + len) % len;
+  const remCurrent = phase === 0 ? len : (len - phase);
+
+  const currentCycle = [];
+  for(let i = 0; i < remCurrent; i++){
+    const s = pat.steps[(phase + i) % len];
+    currentCycle.push(s && s.v > 0 && s.t !== 'none' ? {v: s.v, t: s.t, isFadeCycle: false} : null);
+  }
+
+  const fadeCycle = [];
+  for(let i = 0; i < len; i++){
+    const s = pat.steps[i];
+    fadeCycle.push(s && s.v > 0 && s.t !== 'none' ? {v: s.v, t: s.t, isFadeCycle: true} : null);
+  }
+
+  if(shakerIdx === 1){
+    // Додаємо пару тихих восьмих нот у додатковому циклі згасання для плавного спаду велосіті
+    const stride = 2;
+    const tailCount = 3;
+    const tailVel = [0.22, 0.12, 0.05];
+    const tailKinds = ['sha', 'ka', 'sha'];
+    for(let tIdx = 0; tIdx < tailCount; tIdx++){
+      const idx = len - 1 - (tailCount - 1 - tIdx) * stride;
+      if(idx >= 0 && idx < len){
+        const vFade = tailVel[tIdx];
+        if(!fadeCycle[idx]){
+          fadeCycle[idx] = {v: vFade, t: tailKinds[tIdx], isFadeCycle: true};
+        }else{
+          fadeCycle[idx] = {v: Math.min(fadeCycle[idx].v, vFade), t: fadeCycle[idx].t, isFadeCycle: true};
+        }
+      }
+    }
+  }
+
+  return {
+    steps: currentCycle.concat(fadeCycle),
+    remCurrent,
+    fadeLen: len
+  };
+}
+
+function getShakerOutroDurationMs(shakerIdx){
+  const stepSec = (60 / S.bpm) / 4;
+  const len = S.meter === '6/8' ? 12 : 16;
+  const phase = ((drumStep % len) + len) % len;
+  const remCurrent = phase === 0 ? len : (len - phase);
+  const totalSteps = remCurrent + len;
+  return Math.round(stepSec * totalSteps * 1.12 * 1000) + 250;
+}
+
+function playShakerOutro(shakerIdx, onComplete){
+  clearShakerOutro();
+  if(shakerIdx < 0 || !ctx || !shakerBuf){
+    if(typeof onComplete === 'function') onComplete();
+    return;
+  }
+
+  const stepSec = (60 / S.bpm) / 4;
+  const baseTime = Math.max(ctx.currentTime + 0.02, drumNextTime || (ctx.currentTime + 0.02));
+  const {steps, remCurrent, fadeLen} = buildFinishCurrentPlusFadeCycleSteps(shakerIdx);
+
+  for(let i = 0; i < steps.length; i++){
+    const cell = steps[i];
+    if(!cell || cell.v <= 0) continue;
+
+    let velToUse = cell.v;
+    if(i >= remCurrent){
+      const fIdx = i - remCurrent;
+      const progress = fadeLen > 1 ? (fIdx / (fadeLen - 1)) : 1;
+      const velScale = Math.pow(Math.max(0, 1 - progress), 1.35);
+      velToUse = cell.v * velScale;
+    }
+
+    if(velToUse <= 0.001) continue;
+    const when = baseTime + i * stepSec;
+    const dur = cell.t === 'snare' ? 0.125 : (cell.t === 'cha' ? 0.11 : 0.082);
+    scheduleShakerGrain(when, velToUse, cell.t, dur);
+  }
+
+  const totalMs = Math.round(stepSec * steps.length * 1000);
+  if(typeof onComplete === 'function'){
+    shakerOutroTimers.push(setTimeout(()=>{
+      onComplete();
+    }, totalMs));
+  }
+}
+
 const TIMERS = new Set();
 
 function later(fn,ms){
@@ -1255,12 +1405,69 @@ function toggleKickLoop(idx){
 }
 
 function toggleShakerLoop(idx){
-  S.shakerIdx = (S.shakerIdx === idx) ? -1 : idx;
+  const activeOrPendingIdx = pendingShakerSwitch ? pendingShakerSwitch.targetIdx : S.shakerIdx;
+  const turningOff = (activeOrPendingIdx === idx);
+
+  if(turningOff){
+    const prevIdx = activeOrPendingIdx;
+    clearShakerOutro();
+    S.shakerIdx = -1;
+    renderRhythmButtons();
+    if(drumSchedTm){
+      clearInterval(drumSchedTm);
+      drumSchedTm = null;
+    }
+    if(prevIdx >= 0 && ctx && shakerBuf){
+      playShakerOutro(prevIdx, ()=>{
+        if(!anyRhythmActive() && !running && !stopping && ctx){
+          const o = ctx;
+          ctx = null;
+          L = {};
+          B = {};
+          try{o.close().catch(()=>{});}catch(e){}
+        }
+      });
+    }else if(!anyRhythmActive() && !running && !stopping && ctx){
+      const o = ctx;
+      ctx = null;
+      L = {};
+      B = {};
+      try{o.close().catch(()=>{});}catch(e){}
+    }
+    return;
+  }
+
+  // Перемикання на інший ритм шейкера: спочатку дограємо поточний цикл + ще один зі спадом велосіті,
+  // і лише потім запускаємо новий обраний ритм
+  const currentActiveIdx = S.shakerIdx;
+  if(currentActiveIdx >= 0 && ctx && shakerBuf){
+    clearShakerOutro();
+    S.shakerIdx = -1;
+    pendingShakerSwitch = { targetIdx: idx, prevIdx: currentActiveIdx };
+    renderRhythmButtons();
+    if(drumSchedTm){
+      clearInterval(drumSchedTm);
+      drumSchedTm = null;
+    }
+    playShakerOutro(currentActiveIdx, ()=>{
+      const nextIdx = pendingShakerSwitch ? pendingShakerSwitch.targetIdx : idx;
+      pendingShakerSwitch = null;
+      S.shakerIdx = nextIdx;
+      renderRhythmButtons();
+      syncRhythmClock();
+    });
+    return;
+  }
+
+  clearShakerOutro();
+  S.shakerIdx = idx;
   renderRhythmButtons();
   syncRhythmClock();
 }
 
 function stopAllRhythmsOnly(){
+  const prevShaker = pendingShakerSwitch ? pendingShakerSwitch.prevIdx : S.shakerIdx;
+  clearShakerOutro();
   S.kickIdx = -1;
   S.shakerIdx = -1;
   if(drumSchedTm){
@@ -1268,6 +1475,9 @@ function stopAllRhythmsOnly(){
     drumSchedTm = null;
   }
   renderRhythmButtons();
+  if(prevShaker >= 0 && ctx && shakerBuf){
+    playShakerOutro(prevShaker);
+  }
 }
 
 function pluck(m,pk,pan,life,dt){
@@ -1844,9 +2054,44 @@ row('#drumControls','shakerLevel',0,100,1,DEFAULT_SHAKER_SLIDER,v=>Math.round(v)
   if(ctx && shakerBus) shakerBus.gain.setTargetAtTime(S.shakerVol, ctx.currentTime, 0.04);
 });
 
-row('#drumControls','drumTempo',40,180,1,DEFAULT_TEMPO,v=>Math.round(v),v=>{
-  S.bpm = v;
-});
+(()=>{
+  const l = document.createElement('div');
+  l.className = 'tempo-row';
+  const s = document.createElement('span');
+  s.dataset.t = 'drumTempo';
+  s.textContent = T[lang].drumTempo;
+  const rng = document.createElement('input');
+  rng.type = 'range';
+  rng.min = 50;
+  rng.max = 150;
+  rng.step = 5;
+  const snappedInit = Math.max(50, Math.min(150, Math.round(DEFAULT_TEMPO / 5) * 5));
+  rng.value = snappedInit;
+  const num = document.createElement('input');
+  num.type = 'number';
+  num.className = 'tempo-num';
+  num.min = 40;
+  num.max = 220;
+  num.step = 1;
+  num.value = DEFAULT_TEMPO;
+  num.setAttribute('aria-label', T[lang].drumTempo);
+  const setBpm = (val, fromNum)=>{
+    const n = Math.max(40, Math.min(220, Math.round(Number(val) || DEFAULT_TEMPO)));
+    S.bpm = n;
+    if(!fromNum) num.value = n;
+    const clampedRng = Math.max(50, Math.min(150, Math.round(n / 5) * 5));
+    rng.value = clampedRng;
+  };
+  rng.oninput = ()=>setBpm(+rng.value, false);
+  num.oninput = ()=>{
+    if(num.value === '') return;
+    setBpm(+num.value, true);
+  };
+  num.onblur = ()=>{num.value = S.bpm;};
+  UPD.push(()=>{num.setAttribute('aria-label', T[lang].drumTempo);});
+  l.append(s, rng, num);
+  $('#drumControls').appendChild(l);
+})();
 
 document.querySelectorAll('.meter button').forEach(b=>{
   b.onclick = ()=>{
