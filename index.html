@@ -271,7 +271,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{
 </main>
 
 <script>
-const APP_VERSION = '10.11';
+const APP_VERSION = '10.14';
 const NN = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const MODES = {
   maj:[0,2,4,5,7,9,11],
@@ -353,13 +353,13 @@ const SHAKER_44 = [
 const SHAKER_68 = [
   {
     id:'shStraight68',
-    en:'Groove',
-    uk:'Грув',
+    en:'Swing',
+    uk:'Свінг',
     steps:[
-      {v:0.72,t:'cha'},{v:0,t:'none'},{v:0.42,t:'sha'},
-      {v:0.54,t:'ka'},{v:0.78,t:'cha'},{v:0,t:'none'},
-      {v:0.82,t:'cha'},{v:0,t:'none'},{v:0.38,t:'sha'},
-      {v:0.66,t:'ka'},{v:0.76,t:'cha'},{v:0,t:'none'}
+      {v:0.68,t:'cha'},{v:0,t:'none'},{v:0.36,t:'sha'},
+      {v:0.76,t:'ka'},{v:0,t:'none'},{v:0.44,t:'cha'},
+      {v:0.78,t:'ka'},{v:0,t:'none'},{v:0.46,t:'cha'},
+      {v:0.72,t:'ka'},{v:0.14,t:'sha'},{v:0.52,t:'cha'}
     ]
   },
   {
@@ -367,10 +367,10 @@ const SHAKER_68 = [
     en:'On 2',
     uk:'На 2',
     steps:[
-      {v:0,t:'none'},{v:0,t:'none'},{v:0,t:'none'},
+      {v:0.24,t:'sha'},{v:0,t:'none'},{v:0,t:'none'},
       {v:0.58,t:'ka'},{v:0.84,t:'cha'},{v:0,t:'none'},
-      {v:0.95,t:'snare'},{v:0,t:'none'},{v:0,t:'none'},
-      {v:0.58,t:'ka'},{v:0.84,t:'cha'},{v:0,t:'none'}
+      {v:0.72,t:'snare'},{v:0,t:'none'},{v:0,t:'none'},
+      {v:0.26,t:'ka'},{v:0.38,t:'cha'},{v:0,t:'none'}
     ]
   },
   {
@@ -480,13 +480,31 @@ function setStatus(msg){
   if(el) el.textContent = msg || '';
 }
 
+let pendingShakerIdx = null;
+let stoppingShaker = false;
+let shakerStopTotal = 0;
+let shakerStopIndex = 0;
+
+function clearShakerStopState(){
+  stoppingShaker = false;
+  shakerStopTotal = 0;
+  shakerStopIndex = 0;
+}
+
 function anyRhythmActive(){
-  return S.kickIdx >= 0 || S.shakerIdx >= 0;
+  return S.kickIdx >= 0 || S.shakerIdx >= 0 || pendingShakerIdx !== null || stoppingShaker;
+}
+
+function getActiveShakerVisualIdx(){
+  if(pendingShakerIdx !== null) return pendingShakerIdx;
+  if(stoppingShaker) return -1;
+  return S.shakerIdx;
 }
 
 function renderRhythmButtons(){
   const kicks = S.meter === '6/8' ? KICK_68 : KICK_44;
   const shakers = S.meter === '6/8' ? SHAKER_68 : SHAKER_44;
+  const activeShaker = getActiveShakerVisualIdx();
 
   const kGrid = $('#kickGrid');
   kGrid.innerHTML = '';
@@ -507,7 +525,7 @@ function renderRhythmButtons(){
     btn.type = 'button';
     btn.className = 'pat-btn';
     btn.textContent = p[lang] || p.en;
-    btn.setAttribute('aria-pressed', S.shakerIdx === idx);
+    btn.setAttribute('aria-pressed', activeShaker === idx);
     btn.onclick = ()=>toggleShakerLoop(idx);
     sGrid.appendChild(btn);
   });
@@ -629,148 +647,11 @@ let pluckBusyUntil = 0,chimeBusyUntil = 0,voiceBusyUntil = 0;
 let stopPrevVoice = null,pendingPluckTimer = null;
 let L = {},B = {},up = {},ev = {},padTracks = [],curPadKey = -1,sIdx = -1,sUntil = 0,curSceneNotes = [];
 let cachedChimePool = null,cachedChimeKey = '';
-let drumSchedTm = null,drumStep = 0,drumNextTime = 0,shakerOutroTimers = [];
-let pendingShakerSwitch = null; // { targetIdx, prevIdx }
+let drumSchedTm = null,drumStep = 0,drumNextTime = 0;
 
-function clearShakerOutro(){
-  shakerOutroTimers.forEach(clearTimeout);
-  shakerOutroTimers = [];
-  pendingShakerSwitch = null;
-}
-
-function scheduleShakerGrain(when, amp, kind, dur, atk){
-  if(!ctx || !shakerBus || !shakerBuf || kind === 'none') return;
-  const src = ctx.createBufferSource();
-  src.buffer = shakerBuf;
-
-  const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass';
-  if(kind === 'snare'){
-    bp.frequency.setValueAtTime(2150, when);
-    bp.Q.value = 0.75;
-  }else if(kind === 'sha'){
-    bp.frequency.setValueAtTime(1650, when);
-    bp.Q.value = 0.85;
-  }else if(kind === 'ka'){
-    bp.frequency.setValueAtTime(2400, when);
-    bp.Q.value = 0.9;
-  }else if(kind === 'cha'){
-    bp.frequency.setValueAtTime(2950, when);
-    bp.Q.value = 0.85;
-  }else{
-    bp.frequency.setValueAtTime(2000, when);
-    bp.Q.value = 0.8;
-  }
-
-  const g = ctx.createGain();
-  // Зменшуємо саме велосіті удару (amp), а не загальну гучність каналу (S.shakerVol)
-  const safeAmp = Math.max(0.0001, amp * S.shakerVol);
-  const a = atk || (kind === 'cha' ? 0.011 : 0.015);
-  const d = dur || (kind === 'snare' ? 0.135 : (kind === 'cha' ? 0.115 : 0.085));
-
-  g.gain.setValueAtTime(0.0001, when);
-  g.gain.linearRampToValueAtTime(safeAmp, when + a);
-  g.gain.exponentialRampToValueAtTime(0.0004, when + d);
-
-  src.connect(bp);
-  bp.connect(g);
-  g.connect(shakerBus);
-
-  const offset = rnd(0, Math.max(0.01, shakerBuf.duration - d - 0.02));
-  src.start(when, offset, d + 0.02);
-  src.onended = ()=>{try{bp.disconnect(); g.disconnect();}catch(e){}};
-}
-
-// Будуємо послідовність: поточний цикл до кінця + ще один повний цикл зі спадом велосіті до 0
-function buildFinishCurrentPlusFadeCycleSteps(shakerIdx){
-  const list = S.meter === '6/8' ? SHAKER_68 : SHAKER_44;
-  const pat = list[shakerIdx] || list[0];
-  const len = pat.steps.length;
-  const phase = ((drumStep % len) + len) % len;
-  const remCurrent = phase === 0 ? len : (len - phase);
-
-  const currentCycle = [];
-  for(let i = 0; i < remCurrent; i++){
-    const s = pat.steps[(phase + i) % len];
-    currentCycle.push(s && s.v > 0 && s.t !== 'none' ? {v: s.v, t: s.t, isFadeCycle: false} : null);
-  }
-
-  const fadeCycle = [];
-  for(let i = 0; i < len; i++){
-    const s = pat.steps[i];
-    fadeCycle.push(s && s.v > 0 && s.t !== 'none' ? {v: s.v, t: s.t, isFadeCycle: true} : null);
-  }
-
-  if(shakerIdx === 1){
-    // Додаємо пару тихих восьмих нот у додатковому циклі згасання для плавного спаду велосіті
-    const stride = 2;
-    const tailCount = 3;
-    const tailVel = [0.22, 0.12, 0.05];
-    const tailKinds = ['sha', 'ka', 'sha'];
-    for(let tIdx = 0; tIdx < tailCount; tIdx++){
-      const idx = len - 1 - (tailCount - 1 - tIdx) * stride;
-      if(idx >= 0 && idx < len){
-        const vFade = tailVel[tIdx];
-        if(!fadeCycle[idx]){
-          fadeCycle[idx] = {v: vFade, t: tailKinds[tIdx], isFadeCycle: true};
-        }else{
-          fadeCycle[idx] = {v: Math.min(fadeCycle[idx].v, vFade), t: fadeCycle[idx].t, isFadeCycle: true};
-        }
-      }
-    }
-  }
-
-  return {
-    steps: currentCycle.concat(fadeCycle),
-    remCurrent,
-    fadeLen: len
-  };
-}
-
-function getShakerOutroDurationMs(shakerIdx){
-  const stepSec = (60 / S.bpm) / 4;
-  const len = S.meter === '6/8' ? 12 : 16;
-  const phase = ((drumStep % len) + len) % len;
-  const remCurrent = phase === 0 ? len : (len - phase);
-  const totalSteps = remCurrent + len;
-  return Math.round(stepSec * totalSteps * 1.12 * 1000) + 250;
-}
-
-function playShakerOutro(shakerIdx, onComplete){
-  clearShakerOutro();
-  if(shakerIdx < 0 || !ctx || !shakerBuf){
-    if(typeof onComplete === 'function') onComplete();
-    return;
-  }
-
-  const stepSec = (60 / S.bpm) / 4;
-  const baseTime = Math.max(ctx.currentTime + 0.02, drumNextTime || (ctx.currentTime + 0.02));
-  const {steps, remCurrent, fadeLen} = buildFinishCurrentPlusFadeCycleSteps(shakerIdx);
-
-  for(let i = 0; i < steps.length; i++){
-    const cell = steps[i];
-    if(!cell || cell.v <= 0) continue;
-
-    let velToUse = cell.v;
-    if(i >= remCurrent){
-      const fIdx = i - remCurrent;
-      const progress = fadeLen > 1 ? (fIdx / (fadeLen - 1)) : 1;
-      const velScale = Math.pow(Math.max(0, 1 - progress), 1.35);
-      velToUse = cell.v * velScale;
-    }
-
-    if(velToUse <= 0.001) continue;
-    const when = baseTime + i * stepSec;
-    const dur = cell.t === 'snare' ? 0.125 : (cell.t === 'cha' ? 0.11 : 0.082);
-    scheduleShakerGrain(when, velToUse, cell.t, dur);
-  }
-
-  const totalMs = Math.round(stepSec * steps.length * 1000);
-  if(typeof onComplete === 'function'){
-    shakerOutroTimers.push(setTimeout(()=>{
-      onComplete();
-    }, totalMs));
-  }
+function clearPendingShakerSwitch(){
+  pendingShakerIdx = null;
+  clearShakerStopState();
 }
 
 const TIMERS = new Set();
@@ -1323,7 +1204,7 @@ function triggerSoftShaker(when, amp, kind){
   const dur = kind === 'snare' ? 0.135 : (kind === 'cha' ? 0.115 : 0.085);
   const atk = kind === 'cha' ? 0.011 : 0.015;
   g.gain.setValueAtTime(0.0001, when);
-  g.gain.linearRampToValueAtTime(Math.max(0.01, amp * 0.65), when + atk);
+  g.gain.linearRampToValueAtTime(Math.max(0.0001, amp * 0.65), when + atk);
   g.gain.exponentialRampToValueAtTime(0.0005, when + dur);
 
   src.connect(bp);
@@ -1354,16 +1235,41 @@ function scheduleRhythms(){
   const stepDur = (60 / S.bpm) / 4;
   const lookahead = 0.14;
   const kSteps = activeKickSteps();
-  const sSteps = activeShakerSteps();
   const len = S.meter === '6/8' ? 12 : 16;
 
   while(drumNextTime < ctx.currentTime + lookahead){
     const idx = drumStep % len;
+
+    // На початку нового лупу (idx === 0): або завершуємо зупинку шейкера, або перемикаємось на новий ритм
+    if(idx === 0){
+      if(pendingShakerIdx !== null){
+        clearShakerStopState();
+        S.shakerIdx = pendingShakerIdx;
+        pendingShakerIdx = null;
+        renderRhythmButtons();
+      }else if(stoppingShaker){
+        clearShakerStopState();
+        S.shakerIdx = -1;
+        renderRhythmButtons();
+        if(!anyRhythmActive()){
+          syncRhythmClock();
+          return;
+        }
+      }
+    }
+
+    const sSteps = activeShakerSteps();
     if(kSteps && kSteps[idx]){
       triggerTaikoKick(drumNextTime);
     }
     if(sSteps && sSteps[idx] && sSteps[idx].v > 0){
-      triggerSoftShaker(drumNextTime, sSteps[idx].v, sSteps[idx].t);
+      let vel = sSteps[idx].v;
+      if(stoppingShaker && shakerStopTotal > 0){
+        const kStep = shakerStopIndex++;
+        const remRatio = Math.max(0.05, (shakerStopTotal - kStep) / shakerStopTotal);
+        vel = vel * Math.pow(remRatio, 1.35);
+      }
+      triggerSoftShaker(drumNextTime, vel, sSteps[idx].t);
     }
     drumNextTime += stepDur;
     drumStep++;
@@ -1387,13 +1293,7 @@ function syncRhythmClock(){
       clearInterval(drumSchedTm);
       drumSchedTm = null;
     }
-    if(!running && !stopping && ctx){
-      const o = ctx;
-      ctx = null;
-      L = {};
-      B = {};
-      try{o.close().catch(()=>{});}catch(e){}
-    }
+    // Аудіоконтекст тримаємо відкритим, поки сторінка відкрита, щоб реверберація та звуки не обрубувались
     return true;
   }
 }
@@ -1405,69 +1305,53 @@ function toggleKickLoop(idx){
 }
 
 function toggleShakerLoop(idx){
-  const activeOrPendingIdx = pendingShakerSwitch ? pendingShakerSwitch.targetIdx : S.shakerIdx;
-  const turningOff = (activeOrPendingIdx === idx);
-
-  if(turningOff){
-    const prevIdx = activeOrPendingIdx;
-    clearShakerOutro();
-    S.shakerIdx = -1;
+  // Якщо шейкер у процесі плавного згасання до кінця лупу і натиснули інший ритм — переходимо на нього без згасання
+  if(stoppingShaker && S.shakerIdx >= 0 && idx !== S.shakerIdx && drumSchedTm && ctx){
+    clearShakerStopState();
+    pendingShakerIdx = idx;
     renderRhythmButtons();
-    if(drumSchedTm){
-      clearInterval(drumSchedTm);
-      drumSchedTm = null;
-    }
-    if(prevIdx >= 0 && ctx && shakerBuf){
-      playShakerOutro(prevIdx, ()=>{
-        if(!anyRhythmActive() && !running && !stopping && ctx){
-          const o = ctx;
-          ctx = null;
-          L = {};
-          B = {};
-          try{o.close().catch(()=>{});}catch(e){}
-        }
-      });
-    }else if(!anyRhythmActive() && !running && !stopping && ctx){
-      const o = ctx;
-      ctx = null;
-      L = {};
-      B = {};
-      try{o.close().catch(()=>{});}catch(e){}
-    }
     return;
   }
 
-  // Перемикання на інший ритм шейкера: спочатку дограємо поточний цикл + ще один зі спадом велосіті,
-  // і лише потім запускаємо новий обраний ритм
-  const currentActiveIdx = S.shakerIdx;
-  if(currentActiveIdx >= 0 && ctx && shakerBuf){
-    clearShakerOutro();
-    S.shakerIdx = -1;
-    pendingShakerSwitch = { targetIdx: idx, prevIdx: currentActiveIdx };
+  // Якщо вже заплановано перехід на інший ритм і натиснули на цей очікуваний ритм — скасовуємо перехід
+  if(pendingShakerIdx === idx){
+    clearPendingShakerSwitch();
     renderRhythmButtons();
-    if(drumSchedTm){
-      clearInterval(drumSchedTm);
-      drumSchedTm = null;
-    }
-    playShakerOutro(currentActiveIdx, ()=>{
-      const nextIdx = pendingShakerSwitch ? pendingShakerSwitch.targetIdx : idx;
-      pendingShakerSwitch = null;
-      S.shakerIdx = nextIdx;
-      renderRhythmButtons();
-      syncRhythmClock();
-    });
     return;
   }
 
-  clearShakerOutro();
+  // Повторне натискання на активний шейкер — дограємо поточний луп зі зменшенням велосіті до кінця лупу і зупиняємось
+  if(S.shakerIdx === idx && drumSchedTm && ctx){
+    clearPendingShakerSwitch();
+    if(!stoppingShaker){
+      const len = S.meter === '6/8' ? 12 : 16;
+      const curIdx = drumStep % len;
+      shakerStopTotal = Math.max(1, len - curIdx);
+      shakerStopIndex = 0;
+      stoppingShaker = true;
+    }
+    renderRhythmButtons();
+    return;
+  }
+
+  // Перехід з активного шейкера на інший ритм — без зменшення велосіті, після догравання поточного лупу
+  if(S.shakerIdx >= 0 && drumSchedTm && ctx){
+    clearShakerStopState();
+    pendingShakerIdx = idx;
+    renderRhythmButtons();
+    return;
+  }
+
+  clearPendingShakerSwitch();
+  clearShakerStopState();
   S.shakerIdx = idx;
   renderRhythmButtons();
   syncRhythmClock();
 }
 
 function stopAllRhythmsOnly(){
-  const prevShaker = pendingShakerSwitch ? pendingShakerSwitch.prevIdx : S.shakerIdx;
-  clearShakerOutro();
+  clearPendingShakerSwitch();
+  clearShakerStopState();
   S.kickIdx = -1;
   S.shakerIdx = -1;
   if(drumSchedTm){
@@ -1475,9 +1359,6 @@ function stopAllRhythmsOnly(){
     drumSchedTm = null;
   }
   renderRhythmButtons();
-  if(prevShaker >= 0 && ctx && shakerBuf){
-    playShakerOutro(prevShaker);
-  }
 }
 
 function pluck(m,pk,pan,life,dt){
@@ -1870,11 +1751,7 @@ function start(){
     clearInterval(padEnvTm);
     padEnvTm = null;
   }
-  if(ctx && !anyRhythmActive()){
-    const o = ctx;
-    ctx = null;
-    try{o.close().catch(()=>{});}catch(x){}
-  }
+  // Не закриваємо існуючий AudioContext — використовуємо його повторно
   if(!ensureAudioContext()) return;
   try{
     const t0 = ctx.currentTime;
@@ -1936,12 +1813,7 @@ function stop(){
       padEnvTm = null;
       padTracks.forEach(cleanupPadTrack);
       padTracks = [];
-      if(!anyRhythmActive() && ctx === c){
-        try{c.close().catch(()=>{});}catch(e){}
-        ctx = null;
-        L = {};
-        B = {};
-      }
+      // Контекст не закриваємо, щоб хвіст реверберації звучав вільно
       stopping = false;
     },5400);
   }else{
@@ -1949,12 +1821,7 @@ function stop(){
     padEnvTm = null;
     padTracks.forEach(cleanupPadTrack);
     padTracks = [];
-    if(!anyRhythmActive() && c){
-      try{c.close().catch(()=>{});}catch(e){}
-      if(ctx === c) ctx = null;
-      L = {};
-      B = {};
-    }
+    // Контекст не закриваємо, щоб хвіст реверберації звучав вільно
     stopping = false;
   }
 
