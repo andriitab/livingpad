@@ -263,7 +263,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{
 </main>
 
 <script>
-const APP_VERSION = '10.04';
+const APP_VERSION = '10.06';
 const NN = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const MODES = {
   maj:[0,2,4,5,7,9,11],
@@ -285,19 +285,16 @@ const PAD_FILES = [
   'pads/arisen_worship-b-pad-311492.mp3'
 ];
 
-// [базовий gain, початкове значення слайдера 0..100]
+// [опорний gain, початкове значення слайдера 0..100, опорне значення слайдера]
 const REF = {
-  pad:[0.506250,18],
-  pluck:[0.408,34],
-  voice:[0.647676,57],
-  chime:[0.45,52],
-  breath:[0.033125,53]
+  pad:[0.506250, 21, 18],
+  pluck:[0.408, 86, 34],
+  voice:[0.647676, 100, 57],
+  chime:[0.45, 91, 52],
+  breath:[0.033125, 66, 53]
 };
 
 // 3 ритми бас-бочки у 4/4 (16 кроків = 1/16):
-// 1-й: прямий (кроки 0, 4, 8, 12)
-// 2-й: поп (кроки 0, 6, 8, 14)
-// 3-й: тум-тум (кроки 0, 6)
 const KICK_44 = [
   {id:'straight44', en:'Straight',  uk:'Прямий',   steps:[1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]},
   {id:'pop44',      en:'Pop Groove',uk:'Поп',      steps:[1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0]},
@@ -305,9 +302,6 @@ const KICK_44 = [
 ];
 
 // 3 ритми бас-бочки у 6/8 (12 кроків = 1/16):
-// 1-й: прямий (кроки 0, 6)
-// 2-й: поп (кроки 0, 4, 6)
-// 3-й: тум-тум (зміщено на -2 кроки: крок 0 -> крок 10 наприкінці лупу, крок 2 -> крок 0 першим ударом; відстань 2 кроки збережена)
 const KICK_68 = [
   {id:'straight68', en:'Straight',  uk:'Прямий',   steps:[1,0,0,0,0,0, 1,0,0,0,0,0]},
   {id:'pop68',      en:'Pop Groove',uk:'Поп',      steps:[1,0,0,0,1,0, 1,0,0,0,0,0]},
@@ -315,18 +309,15 @@ const KICK_68 = [
 ];
 
 // 3 ритми шейкера у 4/4 (16 кроків = 1/16):
-// 1-й: 8-мі з акцентами на долі (0, 4, 8, 12) і м'якими проміжними (2, 6, 10, 14)
-// 2-й: на 2-гу і 4-ту долі (місце снейра: кроки 4 та 12)
-// 3-й: ша-ка-ча перед 4-ю долею (кроки 10, 11, 12) — останній удар на кроці 14 прибрано
 const SHAKER_44 = [
   {
     id:'shStraight44',
     en:'Cha-Ka Sha-Ka',
     uk:'Чака-шака',
     steps:[
-      {v:0.84,t:'cha'},{v:0,t:'none'},{v:0.54,t:'ka'},{v:0,t:'none'},
-      {v:0.86,t:'cha'},{v:0,t:'none'},{v:0.54,t:'ka'},{v:0,t:'none'},
-      {v:0.84,t:'cha'},{v:0,t:'none'},{v:0.54,t:'ka'},{v:0,t:'none'},
+      {v:0.62,t:'cha'},{v:0,t:'none'},{v:0.40,t:'ka'},{v:0.22,t:'sha'},
+      {v:0.86,t:'cha'},{v:0,t:'none'},{v:0.40,t:'ka'},{v:0.22,t:'sha'},
+      {v:0.62,t:'cha'},{v:0,t:'none'},{v:0.40,t:'ka'},{v:0.22,t:'sha'},
       {v:0.86,t:'cha'},{v:0,t:'none'},{v:0.54,t:'ka'},{v:0,t:'none'}
     ]
   },
@@ -355,9 +346,6 @@ const SHAKER_44 = [
 ];
 
 // 3 ритми шейкера у 6/8 (12 кроків = 1/16):
-// 1-й: 0(0.72), 2(0.42), 3(0.54), 4(0.78), 6(0.82), 8(0.38), 9(0.66), 10(0.76)
-// 2-й: перший удар на кроці 0 прибрано; залишились 3(0.58), 4(0.84), 6(0.95), 9(0.58), 10(0.84)
-// 3-й: зміщено так само на -2 кроки (було 4,5,6 -> стало 2,3,4), щоб синхронізуватися з 3-ю бочкою 6/8
 const SHAKER_68 = [
   {
     id:'shStraight68',
@@ -394,19 +382,23 @@ const SHAKER_68 = [
   }
 ];
 
+const DEFAULT_KICK_SLIDER = 81;
+const DEFAULT_SHAKER_SLIDER = 52;
+const DEFAULT_TEMPO = 75;
+
 const S = {
   majKey:7,
   isMin:false,
   key:7,
   mode:'maj',
   master:1,
-  vol:Object.fromEntries(Object.entries(REF).map(([k,[g,p]])=>[k,g * (p / 100)])),
+  vol:Object.fromEntries(Object.entries(REF).map(([k,[g,p,refP]])=>[k,g * (p / refP)])),
   meter:'4/4',
   kickIdx:-1,
   shakerIdx:-1,
-  bpm:75,
-  drumVol:1.1,
-  shakerVol:0.86
+  bpm:DEFAULT_TEMPO,
+  drumVol:(DEFAULT_KICK_SLIDER / 100) * 1.1,
+  shakerVol:(DEFAULT_SHAKER_SLIDER / 100) * 1.0
 };
 
 const $ = s => document.querySelector(s);
@@ -934,11 +926,12 @@ function makeShakerGrainBuf(sec){
   const n = Math.max(1, ctx.sampleRate * sec | 0);
   const b = ctx.createBuffer(1, n, ctx.sampleRate);
   const d = b.getChannelData(0);
-  let lp = 0;
+  let lp1 = 0, lp2 = 0;
   for(let i = 0; i < n; i++){
     const raw = Math.random() * 2 - 1;
-    lp = lp * 0.56 + raw * 0.44;
-    d[i] = lp;
+    lp1 = lp1 * 0.68 + raw * 0.32;
+    lp2 = lp2 * 0.52 + lp1 * 0.48;
+    d[i] = lp2;
   }
   return b;
 }
@@ -1016,8 +1009,8 @@ function ensureAudioContext(){
 
     shakerBus = ctx.createGain();
     shakerBus.gain.value = S.shakerVol;
-    const shakerLp = filt('lowpass', 2450, 0.7);
-    const shakerHp = filt('highpass', 260, 0.55);
+    const shakerLp = filt('lowpass', 1580, 0.55);
+    const shakerHp = filt('highpass', 310, 0.5);
     shakerBus.connect(shakerHp);
     shakerHp.connect(shakerLp);
     shakerLp.connect(comp);
@@ -1088,38 +1081,54 @@ function triggerTaikoKick(when){
   const over = ctx.createOscillator();
   const bodyG = ctx.createGain();
   const overG = ctx.createGain();
-  const warmLp = filt('lowpass', 260, 0.8);
-  const bodyHp = filt('highpass', 48, 0.6);
+  const bodyHp = filt('highpass', 36, 0.55);
+  const notch = filt('peaking', 115, 1.3);
+  notch.gain.value = -5.5;
+  const warmLp = filt('lowpass', 210, 0.5);
+  const atkHp = filt('highpass', 130, 0.6);
 
   body.type = 'sine';
-  body.frequency.setValueAtTime(128, when);
-  body.frequency.exponentialRampToValueAtTime(64, when + 0.085);
-  body.frequency.exponentialRampToValueAtTime(52, when + 0.42);
+  body.frequency.setValueAtTime(114, when);
+  body.frequency.exponentialRampToValueAtTime(52, when + 0.065);
+  body.frequency.exponentialRampToValueAtTime(39, when + 0.64);
 
-  over.type = 'triangle';
-  over.frequency.setValueAtTime(195, when);
-  over.frequency.exponentialRampToValueAtTime(98, when + 0.09);
+  over.type = 'sine';
+  over.frequency.setValueAtTime(175, when);
+  over.frequency.exponentialRampToValueAtTime(84, when + 0.055);
 
   bodyG.gain.setValueAtTime(0.0001, when);
-  bodyG.gain.linearRampToValueAtTime(0.88, when + 0.012);
-  bodyG.gain.exponentialRampToValueAtTime(0.0008, when + 0.48);
+  bodyG.gain.linearRampToValueAtTime(0.64, when + 0.016);
+  bodyG.gain.exponentialRampToValueAtTime(0.24, when + 0.19);
+  bodyG.gain.exponentialRampToValueAtTime(0.0006, when + 0.68);
 
   overG.gain.setValueAtTime(0.0001, when);
-  overG.gain.linearRampToValueAtTime(0.24, when + 0.007);
-  overG.gain.exponentialRampToValueAtTime(0.0005, when + 0.14);
+  overG.gain.linearRampToValueAtTime(0.16, when + 0.006);
+  overG.gain.exponentialRampToValueAtTime(0.0004, when + 0.065);
 
   body.connect(bodyHp);
-  bodyHp.connect(warmLp);
+  bodyHp.connect(notch);
+  notch.connect(warmLp);
   warmLp.connect(bodyG);
   bodyG.connect(drumBus);
 
-  over.connect(overG);
+  over.connect(atkHp);
+  atkHp.connect(overG);
   overG.connect(drumBus);
 
   body.start(when);
   over.start(when);
-  body.stop(when + 0.52);
-  over.stop(when + 0.16);
+  body.stop(when + 0.72);
+  over.stop(when + 0.08);
+  body.onended = ()=>{
+    try{
+      bodyHp.disconnect();
+      notch.disconnect();
+      warmLp.disconnect();
+      bodyG.disconnect();
+      atkHp.disconnect();
+      overG.disconnect();
+    }catch(e){}
+  };
 }
 
 function triggerSoftShaker(when, amp, kind){
@@ -1130,27 +1139,27 @@ function triggerSoftShaker(when, amp, kind){
   const bp = ctx.createBiquadFilter();
   bp.type = 'bandpass';
   if(kind === 'snare'){
-    bp.frequency.setValueAtTime(1750, when);
-    bp.Q.value = 0.85;
+    bp.frequency.setValueAtTime(1420, when);
+    bp.Q.value = 0.75;
   }else if(kind === 'sha'){
-    bp.frequency.setValueAtTime(1320, when);
-    bp.Q.value = 1.05;
+    bp.frequency.setValueAtTime(1100, when);
+    bp.Q.value = 0.9;
   }else if(kind === 'ka'){
-    bp.frequency.setValueAtTime(1640, when);
-    bp.Q.value = 1.15;
-  }else if(kind === 'cha'){
-    bp.frequency.setValueAtTime(1980, when);
-    bp.Q.value = 1.0;
-  }else{
-    bp.frequency.setValueAtTime(1520, when);
+    bp.frequency.setValueAtTime(1340, when);
     bp.Q.value = 0.95;
+  }else if(kind === 'cha'){
+    bp.frequency.setValueAtTime(1560, when);
+    bp.Q.value = 0.85;
+  }else{
+    bp.frequency.setValueAtTime(1260, when);
+    bp.Q.value = 0.8;
   }
 
   const g = ctx.createGain();
-  const dur = kind === 'snare' ? 0.13 : (kind === 'cha' ? 0.115 : 0.082);
-  const atk = kind === 'cha' ? 0.004 : 0.01;
+  const dur = kind === 'snare' ? 0.14 : (kind === 'cha' ? 0.125 : 0.09);
+  const atk = kind === 'cha' ? 0.012 : 0.016;
   g.gain.setValueAtTime(0.0001, when);
-  g.gain.linearRampToValueAtTime(Math.max(0.01, amp * 0.74), when + atk);
+  g.gain.linearRampToValueAtTime(Math.max(0.01, amp * 0.68), when + atk);
   g.gain.exponentialRampToValueAtTime(0.0005, when + dur);
 
   src.connect(bp);
@@ -1890,26 +1899,26 @@ function row(host,name,min,max,step,val,fmt,fn){
 }
 
 Object.keys(REF).forEach(k=>{
-  const [g,p] = REF[k];
+  const [g,p,refP] = REF[k];
   row('#layers',k,0,100,1,p,v=>Math.round(v),v=>{
-    const gv = (v / p) * g;
+    const gv = (v / refP) * g;
     S.vol[k] = gv;
     if(k === 'pad') updatePadEnvelopes();
     if(running && ctx && L[k]) L[k].fd.gain.setTargetAtTime(gv,ctx.currentTime,.1);
   });
 });
 
-row('#drumControls','drumVol',0,100,1,100,v=>Math.round(v),v=>{
+row('#drumControls','drumVol',0,100,1,DEFAULT_KICK_SLIDER,v=>Math.round(v),v=>{
   S.drumVol = (v / 100) * 1.1;
   if(ctx && drumBus) drumBus.gain.setTargetAtTime(S.drumVol, ctx.currentTime, 0.04);
 });
 
-row('#drumControls','shakerLevel',0,100,1,86,v=>Math.round(v),v=>{
+row('#drumControls','shakerLevel',0,100,1,DEFAULT_SHAKER_SLIDER,v=>Math.round(v),v=>{
   S.shakerVol = (v / 100) * 1.0;
   if(ctx && shakerBus) shakerBus.gain.setTargetAtTime(S.shakerVol, ctx.currentTime, 0.04);
 });
 
-row('#drumControls','drumTempo',40,180,1,75,v=>Math.round(v),v=>{
+row('#drumControls','drumTempo',40,180,1,DEFAULT_TEMPO,v=>Math.round(v),v=>{
   S.bpm = v;
 });
 
