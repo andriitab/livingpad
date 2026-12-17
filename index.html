@@ -1140,12 +1140,12 @@ function ensureAudioContext(){
 
     shakerBus = ctx.createGain();
     shakerBus.gain.value = S.shakerVol;
-    const shakerHp = filt('highpass', 460, 0.5);
-    const shakerDip = filt('peaking', 2350, 0.75);
-    shakerDip.gain.value = -5.5;
-    const shakerAir = filt('highshelf', 9500, 0.6);
-    shakerAir.gain.value = 3.2;
-    const shakerLp = filt('lowpass', 12500, 0.5);
+    const shakerHp = filt('highpass', 240, 0.5);
+    const shakerDip = filt('peaking', 2800, 0.9);
+    shakerDip.gain.value = -2.5;
+    const shakerAir = filt('highshelf', 8500, 0.65);
+    shakerAir.gain.value = 4.5;
+    const shakerLp = filt('lowpass', 17500, 0.5);
     const shakerRevSend = ctx.createGain();
     shakerRevSend.gain.value = 0.24;
 
@@ -1222,82 +1222,106 @@ function ensureAudioContext(){
 
 function triggerTaikoKick(when){
   if(!ctx || !drumBus) return;
-  const body = ctx.createOscillator();
-  const over = ctx.createOscillator();
-  const bodyG = ctx.createGain();
-  const overG = ctx.createGain();
-  const bodyHp = filt('highpass', 36, 0.55);
-  const notch = filt('peaking', 115, 1.3);
-  notch.gain.value = -5.5;
-  const warmLp = filt('lowpass', 210, 0.5);
-  const atkHp = filt('highpass', 130, 0.6);
 
-  body.type = 'sine';
-  body.frequency.setValueAtTime(114, when);
-  body.frequency.exponentialRampToValueAtTime(52, when + 0.065);
-  body.frequency.exponentialRampToValueAtTime(39, when + 0.64);
+  // 1. Acoustic drum head & low body (pitched lower for deeper acoustic feel)
+  const sub = ctx.createOscillator();
+  const subG = ctx.createGain();
+  const subHp = filt('highpass', 30, 0.55);
+  const lowBody = filt('peaking', 62, 1.0);
+  lowBody.gain.value = 3.0;
 
-  over.type = 'sine';
-  over.frequency.setValueAtTime(175, when);
-  over.frequency.exponentialRampToValueAtTime(84, when + 0.055);
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(106, when);
+  sub.frequency.exponentialRampToValueAtTime(50, when + 0.055);
+  sub.frequency.exponentialRampToValueAtTime(34, when + 0.62);
 
-  bodyG.gain.setValueAtTime(0.0001, when);
-  bodyG.gain.linearRampToValueAtTime(0.64, when + 0.016);
-  bodyG.gain.exponentialRampToValueAtTime(0.24, when + 0.19);
-  bodyG.gain.exponentialRampToValueAtTime(0.0006, when + 0.68);
+  subG.gain.setValueAtTime(0.0001, when);
+  subG.gain.linearRampToValueAtTime(0.78, when + 0.009);
+  subG.gain.exponentialRampToValueAtTime(0.30, when + 0.18);
+  subG.gain.exponentialRampToValueAtTime(0.0006, when + 0.66);
 
-  overG.gain.setValueAtTime(0.0001, when);
-  overG.gain.linearRampToValueAtTime(0.16, when + 0.006);
-  overG.gain.exponentialRampToValueAtTime(0.0004, when + 0.065);
+  // 2. Warm acoustic shell resonance
+  const shell = ctx.createOscillator();
+  const shellG = ctx.createGain();
+  const shellBp = filt('bandpass', 112, 0.9);
+  shell.type = 'triangle';
+  shell.frequency.setValueAtTime(128, when);
+  shell.frequency.exponentialRampToValueAtTime(52, when + 0.11);
 
-  body.connect(bodyHp);
-  bodyHp.connect(notch);
-  notch.connect(warmLp);
-  warmLp.connect(bodyG);
-  bodyG.connect(drumBus);
+  shellG.gain.setValueAtTime(0.0001, when);
+  shellG.gain.linearRampToValueAtTime(0.28, when + 0.007);
+  shellG.gain.exponentialRampToValueAtTime(0.0005, when + 0.16);
 
-  over.connect(atkHp);
-  atkHp.connect(overG);
-  overG.connect(drumBus);
+  // 3. Soft felt beater transient without 2-4kHz harshness
+  const beater = ctx.createOscillator();
+  const beaterG = ctx.createGain();
+  const midSoft = filt('peaking', 3100, 1.0);
+  midSoft.gain.value = -1.8;
+  beater.type = 'sine';
+  beater.frequency.setValueAtTime(640, when);
+  beater.frequency.exponentialRampToValueAtTime(155, when + 0.025);
 
-  let sandSrc = null, sandBp = null, sandAir = null, sandLp = null, sandG = null;
+  beaterG.gain.setValueAtTime(0.0001, when);
+  beaterG.gain.linearRampToValueAtTime(0.15, when + 0.003);
+  beaterG.gain.exponentialRampToValueAtTime(0.0004, when + 0.032);
+
+  // 4. Crisp top-end skin snap (above 5kHz)
+  let snapSrc = null, snapHp = null, snapAir = null, snapLp = null, snapG = null;
   if(shakerBuf){
-    sandSrc = ctx.createBufferSource();
-    sandSrc.buffer = shakerBuf;
-    sandBp = filt('bandpass', 2200, 0.65);
-    sandAir = filt('highshelf', 9500, 0.6);
-    sandAir.gain.value = 3.8;
-    sandLp = filt('lowpass', 12500, 0.5);
-    sandG = ctx.createGain();
-    sandG.gain.setValueAtTime(0.0001, when);
-    sandG.gain.linearRampToValueAtTime(0.11, when + 0.006);
-    sandG.gain.exponentialRampToValueAtTime(0.0004, when + 0.062);
+    snapSrc = ctx.createBufferSource();
+    snapSrc.buffer = shakerBuf;
+    snapHp = filt('highpass', 5200, 0.55);
+    snapAir = filt('highshelf', 9600, 0.65);
+    snapAir.gain.value = 5.0;
+    snapLp = filt('lowpass', 17000, 0.5);
+    snapG = ctx.createGain();
+    snapG.gain.setValueAtTime(0.0001, when);
+    snapG.gain.linearRampToValueAtTime(0.15, when + 0.003);
+    snapG.gain.exponentialRampToValueAtTime(0.0004, when + 0.042);
 
-    sandSrc.connect(sandBp);
-    sandBp.connect(sandAir);
-    sandAir.connect(sandLp);
-    sandLp.connect(sandG);
-    sandG.connect(drumBus);
-    const offset = rnd(0, Math.max(0.01, shakerBuf.duration - 0.09));
-    sandSrc.start(when, offset, 0.08);
+    snapSrc.connect(snapHp);
+    snapHp.connect(snapAir);
+    snapAir.connect(snapLp);
+    snapLp.connect(snapG);
+    snapG.connect(drumBus);
+    const offset = rnd(0, Math.max(0.01, shakerBuf.duration - 0.06));
+    snapSrc.start(when, offset, 0.055);
   }
 
-  body.start(when);
-  over.start(when);
-  body.stop(when + 0.72);
-  over.stop(when + 0.08);
-  body.onended = ()=>{
+  sub.connect(subHp);
+  subHp.connect(lowBody);
+  lowBody.connect(subG);
+  subG.connect(drumBus);
+
+  shell.connect(shellBp);
+  shellBp.connect(shellG);
+  shellG.connect(drumBus);
+
+  beater.connect(midSoft);
+  midSoft.connect(beaterG);
+  beaterG.connect(drumBus);
+
+  sub.start(when);
+  shell.start(when);
+  beater.start(when);
+
+  sub.stop(when + 0.70);
+  shell.stop(when + 0.18);
+  beater.stop(when + 0.04);
+
+  sub.onended = ()=>{
     try{
-      bodyHp.disconnect();
-      notch.disconnect();
-      warmLp.disconnect();
-      bodyG.disconnect();
-      atkHp.disconnect();
-      overG.disconnect();
-      if(sandBp) sandBp.disconnect();
-      if(sandAir) sandAir.disconnect();
-      if(sandLp) sandLp.disconnect();
-      if(sandG) sandG.disconnect();
+      subHp.disconnect();
+      lowBody.disconnect();
+      subG.disconnect();
+      shellBp.disconnect();
+      shellG.disconnect();
+      midSoft.disconnect();
+      beaterG.disconnect();
+      if(snapHp) snapHp.disconnect();
+      if(snapAir) snapAir.disconnect();
+      if(snapLp) snapLp.disconnect();
+      if(snapG) snapG.disconnect();
     }catch(e){}
   };
 }
@@ -1307,40 +1331,63 @@ function triggerSoftShaker(when, amp, kind){
   const src = ctx.createBufferSource();
   src.buffer = shakerBuf;
 
-  const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass';
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  const dip = ctx.createBiquadFilter();
+  dip.type = 'peaking';
+  dip.frequency.setValueAtTime(2850, when);
+  dip.Q.value = 0.95;
+  dip.gain.setValueAtTime(-2.5, when);
+
+  const air = ctx.createBiquadFilter();
+  air.type = 'highshelf';
+  air.Q.value = 0.65;
+
   if(kind === 'snare'){
-    bp.frequency.setValueAtTime(1750, when);
-    bp.Q.value = 0.65;
+    hp.frequency.setValueAtTime(650, when);
+    hp.Q.value = 0.55;
+    air.frequency.setValueAtTime(7200, when);
+    air.gain.setValueAtTime(3.0, when);
   }else if(kind === 'sha'){
-    bp.frequency.setValueAtTime(1320, when);
-    bp.Q.value = 0.72;
+    hp.frequency.setValueAtTime(950, when);
+    hp.Q.value = 0.55;
+    air.frequency.setValueAtTime(8000, when);
+    air.gain.setValueAtTime(3.5, when);
   }else if(kind === 'ka'){
-    bp.frequency.setValueAtTime(1880, when);
-    bp.Q.value = 0.75;
+    hp.frequency.setValueAtTime(1400, when);
+    hp.Q.value = 0.55;
+    air.frequency.setValueAtTime(8800, when);
+    air.gain.setValueAtTime(4.5, when);
   }else if(kind === 'cha'){
-    bp.frequency.setValueAtTime(2350, when);
-    bp.Q.value = 0.72;
+    hp.frequency.setValueAtTime(1800, when);
+    hp.Q.value = 0.55;
+    air.frequency.setValueAtTime(9500, when);
+    air.gain.setValueAtTime(5.5, when);
   }else{
-    bp.frequency.setValueAtTime(1650, when);
-    bp.Q.value = 0.7;
+    hp.frequency.setValueAtTime(1100, when);
+    hp.Q.value = 0.55;
+    air.frequency.setValueAtTime(8500, when);
+    air.gain.setValueAtTime(4.0, when);
   }
 
   const g = ctx.createGain();
-  const dur = kind === 'snare' ? 0.135 : (kind === 'cha' ? 0.115 : 0.085);
-  const atk = kind === 'cha' ? 0.011 : 0.015;
+  const dur = kind === 'snare' ? 0.13 : (kind === 'cha' ? 0.11 : 0.082);
+  const atk = kind === 'cha' ? 0.008 : 0.011;
+  const gainScale = kind === 'cha' ? 0.72 : (kind === 'ka' ? 0.68 : 0.62);
   g.gain.setValueAtTime(0.0001, when);
-  g.gain.linearRampToValueAtTime(Math.max(0.01, amp * 0.65), when + atk);
+  g.gain.linearRampToValueAtTime(Math.max(0.01, amp * gainScale), when + atk);
   g.gain.exponentialRampToValueAtTime(0.0005, when + dur);
 
-  src.connect(bp);
-  bp.connect(g);
+  src.connect(hp);
+  hp.connect(dip);
+  dip.connect(air);
+  air.connect(g);
   g.connect(shakerBus);
 
   const offset = rnd(0, Math.max(0.01, shakerBuf.duration - dur - 0.02));
   src.start(when, offset, dur + 0.02);
   src.onended = ()=>{
-    try{bp.disconnect(); g.disconnect();}catch(e){}
+    try{hp.disconnect(); dip.disconnect(); air.disconnect(); g.disconnect();}catch(e){}
   };
 }
 
